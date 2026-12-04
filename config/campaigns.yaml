@@ -1,0 +1,1301 @@
+# Source of truth for all campaigns. Edit this file to add/remove/modify a
+# campaign — pipeline code never hardcodes campaign IDs, names, domains,
+# mailboxes, ICP rules, or sheet IDs (CLAUDE.md §4).
+#
+# 8 campaigns total: 5 domains x 4 mailboxes, 2 domains x 2 mailboxes,
+# 1 domain x 1 mailbox = 25 mailboxes. Expected campaign count and mailbox
+# distribution used by leadgen/campaigns/validate.py's startup check live in
+# config/pipeline.yaml, not here — so that check itself stays
+# configuration-driven if the shape changes later.
+#
+# icp_rules are evaluated by leadgen/scoring/icp.py (invoked once per
+# candidate campaign by leadgen/campaigns/router.py). A campaign is
+# eligible for a lead only if the score clears minimum_score and no
+# exclusions rule matches.
+#
+# CONFIRMED: a lead may validly match, and be assigned to, MULTIPLE
+# campaigns simultaneously (e.g. a candle company relevant to both the
+# candle specialist campaign and the wholesale/bulk campaign) — this is
+# intentional overlap, not a routing bug. `priority` is NOT used to force
+# a single winner or discard a valid secondary match; it exists only for
+# reporting/human-review purposes.
+#
+# config_version (top-level and per-campaign) is recorded on every lead,
+# assignment, and export produced under that config, so a later question
+# like "which rules produced this assignment" is always answerable
+# (CLAUDE.md §30). Bumped to 3: real domain/industry content applied below
+# (previously placeholder domain1.example.com etc.), sourced from
+# Docs/campaigns/custom_packaging_domain_details_only.pdf.
+#
+# --- industry_in taxonomy note -------------------------------------------
+# The source PDF names the same concept slightly differently across its own
+# domains (e.g. "CBD" vs "CBD & Wellness", "Candles" vs "Candle & Home
+# Fragrance", "Tobacco" vs "Tobacco & Smoking"). Since icp_rules.industry_in
+# matching is exact-string (leadgen/scoring/icp.py), every campaign below
+# draws from ONE canonical label per concept — this canonicalization is an
+# infrastructure decision (so matching actually works), not invented
+# business content; the PDF's stated *membership* (which industries each
+# domain covers) is preserved exactly, only the label spelling is unified:
+#
+#   Food & Beverage · Bakery & Confectionery · Cosmetics & Beauty ·
+#   Health & Wellness · Pharmaceutical & Healthcare · CBD & Wellness ·
+#   Candles & Home Fragrance · Soap & Bath · Vape & E-Cigarette ·
+#   Tobacco & Smoking · Cannabis / Pre-Roll · Apparel & Fashion ·
+#   Jewellery & Accessories · Electronics & Accessories · Pet Products ·
+#   Toys & Games · Gifts · Subscription Products · Retail & FMCG ·
+#   E-commerce · Stationery · Automotive · Industrial Products ·
+#   Seasonal Products
+#
+# customeliquidboxes.com (5), customcigarettepackaging.com (6),
+# customcandlepackaging.com (7), and customsoappackaging.com (8) had NO
+# explicit "target industries" list in the PDF — they're organized by
+# product category instead (e-liquid/vape ecosystem; tobacco/cigar/
+# smoking/cannabis; candle/home-fragrance; soap/bath/body). The current
+# schema has no product-category dimension, only industry_in — so their
+# industry_in below is a direct translation of the PDF's own stated scope
+# (e.g. domain 5's explicit "CBD/Wellness Related" section -> CBD &
+# Wellness; domain 6's explicit "Adjacent: Vape Products..." and
+# "Cannabis/Pre-Roll" sections -> those industries) using the same
+# canonical labels as the other domains, so a lead in that industry is a
+# candidate for both the specialist and the relevant broad domains — this
+# is the confirmed intentional overlap, not a bug. If/when a real
+# product-category dimension is confirmed as needed, that's a schema
+# addition, not something to force into industry_in beyond what's mapped
+# here.
+#
+# No industry exclusions are configured (confirmed: "no industry
+# exclusions as long as the prospect is genuinely relevant"). The only
+# `exclusions` entries below are the confirmed irrelevant-job-title list,
+# unrelated to industry.
+
+config_version: 3
+
+# 2026-10-28 business-evidence options for the router's company name/domain
+# corroboration gate (leadgen/campaigns/router.py) - the two routing
+# decisions left OPEN on 2026-10-20 for the client. Both OFF = unchanged.
+#   plural_and_compound_terms: "candle" also matches "candles" and a
+#     run-together domain such as diamondcandles.com (never "candlewood").
+#   broad_campaigns_use_specialist_vocabulary: a campaign without its own
+#     keyword vocabulary (camp-01..04) checks a keyword-sourced lead against
+#     the vocabulary of the specialist campaign that stamps the lead's
+#     industry - the same evidence the specialist itself requires.
+evidence_matching:
+  plural_and_compound_terms: true
+  broad_campaigns_use_specialist_vocabulary: false
+
+# 2026-10-30 client direction ("business relevance, not job titles"):
+#   require_approved_title: false - a relevant business with a usable,
+#     verified business contact qualifies whatever the contact's title; the
+#     irrelevant-role exclusions (HR, recruiter, IT, accountant, sales rep,
+#     customer service, administrative) still apply, and a preferred title
+#     still raises the score.
+#   require_business_evidence_for_keyword_sourced_leads: true - a lead found
+#     by keyword/industry search qualifies only when its company's own
+#     homepage shows product evidence for its industry (config/
+#     homepage_classifier.yaml, outcome "relevant"). A company-name or keyword
+#     match is no longer enough on its own. Unconfirmed evidence (site
+#     unreachable, rate-limited, robots.txt disallows, mixed signals) is
+#     rejected with reason business_evidence_unconfirmed - visible and
+#     re-checkable, never exported on a guess.
+qualification:
+  require_approved_title: false
+  require_business_evidence_for_keyword_sourced_leads: true
+  # 2026-11-16 client-authorized ("urgent production corrections", Part 4):
+  # the homepage product evidence is required for EVERY lead, whatever its
+  # source or title - an industry label or search keyword never qualifies a
+  # company on its own. Free (one cached homepage GET, robots.txt respected).
+  # The classifier also tells product brands from resellers, service
+  # businesses and nonprofits (config/homepage_classifier.yaml business_type).
+  require_business_evidence_for_all_leads: true
+
+# 2026-11-07 client decision (option 3): a business inbox read from a vetted
+# company's own website (lead source website_inbox, scripts/
+# run_website_inbox_supply.py) may be assigned ONLY to these campaigns. A
+# lead whose every source is restricted is rejected for every other campaign
+# (reason lead_source_not_accepted); a lead also found by another source is
+# unaffected.
+source_restrictions:
+  website_inbox: [camp-05, camp-06, camp-07, camp-08]
+
+campaigns:
+  - campaign_id: camp-01
+    campaign_name: "Custom Display Boxes — Display / Retail Packaging"
+    domain: customdisplayboxes.com
+    # Real Sheet created and shared (Editor) with the service account by
+    # the client, confirmed 2026-08-30 - see CLAUDE.md §5/§16. The other 7
+    # campaigns' google_sheet_id deliberately remain "" (empty) until each
+    # is independently reviewed and confirmed the same way (CLAUDE.md §20:
+    # "every active campaign has exactly one Google Sheet destination" -
+    # an empty id is what correctly keeps those 7 export-blocked for now).
+    google_sheet_id: "1R0goEEf_VVoSAd9xzdRqpXxKeW-PvkJuwbICReAw9SE"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    mailboxes:
+      - mailbox1@customdisplayboxes.com
+      - mailbox2@customdisplayboxes.com
+      - mailbox3@customdisplayboxes.com
+      - mailbox4@customdisplayboxes.com
+    icp_rules:
+      industry_in:
+        - Food & Beverage
+        - Cosmetics & Beauty
+        - Pharmaceutical & Healthcare
+        - CBD & Wellness
+        - Vape & E-Cigarette
+        - Tobacco & Smoking
+        - Candles & Home Fragrance
+        - Soap & Bath
+        - Jewellery & Accessories
+        - Electronics & Accessories
+        - Toys & Games
+        - Pet Products
+      geography_in: [United States]
+      company_size_min: null      # confirmed: no numeric threshold yet; prioritize
+      company_size_max: null      # established SMB/mid-market where data supports it,
+                                   # but do not invent a cutoff (CLAUDE.md §4)
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+
+  - campaign_id: camp-02
+    campaign_name: "Custom Boxes Place — All-Industry Custom Packaging"
+    domain: customboxesplace.com
+    # Real Sheet created and shared (Editor) with the service account,
+    # cross-checked against the spreadsheet's own title ("Custom Boxes
+    # Place Emails Automation") before mapping - confirmed 2026-09-01.
+    google_sheet_id: "13VsMwBohZXHp465KVrNbduLDGYyDpW-Plo2DeChY2E0"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    # 2026-11-17 audit (client-confirmed): ReachInbox holds a 26th account on
+    # this domain (ashley.wilson@customboxesplace.com) that is NOT one of
+    # this campaign's 4 sending mailboxes and
+    # has nothing to do with any campaign - it is attached to no campaign
+    # (warm-up only, "DKIM pending"). Recorded here as an extra, unassigned
+    # account; deliberately NOT listed below and NOT counted in the 25.
+    mailboxes:
+      - mailbox1@customboxesplace.com
+      - mailbox2@customboxesplace.com
+      - mailbox3@customboxesplace.com
+      - mailbox4@customboxesplace.com
+    icp_rules:
+      industry_in:
+        - Food & Beverage
+        - Cosmetics & Beauty
+        - Health & Wellness
+        - Pharmaceutical & Healthcare
+        - Candles & Home Fragrance
+        - Soap & Bath
+        - Vape & E-Cigarette
+        - CBD & Wellness
+        - Tobacco & Smoking
+        - Cannabis / Pre-Roll
+        - Apparel & Fashion
+        - Jewellery & Accessories
+        - Electronics & Accessories
+        - Pet Products
+        - Toys & Games
+        - Gifts
+        - Subscription Products
+        - Retail & FMCG
+        - Stationery
+        - Automotive
+        - Industrial Products
+        - Seasonal Products
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+
+  - campaign_id: camp-03
+    campaign_name: "Wholesale Custom Boxes — Wholesale / Bulk Custom Packaging"
+    domain: wholesalecustomboxes.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("Wholesale Custom Boxes Emails Automation") - confirmed 2026-09-01.
+    # NOTE: the .env variable for this one is GOOGLE_SHEETS_SPREADSHEET_ID7,
+    # not ID3 - the env var numbering does NOT match campaign order (see
+    # the cross-check performed before this mapping was written; several
+    # of the 8 env vars are similarly offset - always trust the verified
+    # spreadsheet title, never the env var's number, if this is ever redone).
+    google_sheet_id: "1nY9pDsECWDFgqYqd7Zogg7XJD4k6-SMQ7Zo2ieK8f08"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    # 2026-09-21 correction: real approved allocation is 1 mailbox for this
+    # campaign (see CLAUDE.md Section 2's confirmed table) - was
+    # mistakenly configured with 4 (config/campaigns.yaml's own prior
+    # per-campaign mismatch vs the client's approved table, found and
+    # fixed this task).
+    mailboxes:
+      - mailbox1@wholesalecustomboxes.com
+    icp_rules:
+      industry_in:
+        - Food & Beverage
+        - Bakery & Confectionery
+        - Cosmetics & Beauty
+        - Health & Wellness
+        - Pharmaceutical & Healthcare
+        - Candles & Home Fragrance
+        - Soap & Bath
+        - Vape & E-Cigarette
+        - CBD & Wellness
+        - Tobacco & Smoking
+        - Cannabis / Pre-Roll
+        - Apparel & Fashion
+        - Jewellery & Accessories
+        - Electronics & Accessories
+        - Pet Products
+        - Toys & Games
+        - Gifts
+        - Subscription Products
+        - Retail & FMCG
+        - E-commerce
+        - Stationery
+        - Automotive
+        - Industrial Products
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # No minimum order-volume/quantity threshold is confirmed (client
+      # explicitly stated none exists yet) — this campaign's "wholesale/
+      # bulk" commercial intent (PDF: "Wholesale Custom Boxes", "Bulk
+      # Custom Packaging", "Large Quantity Orders") is not represented as
+      # a scoring field because no numeric or qualifying signal for it has
+      # been confirmed; it remains a positioning/keyword concept for
+      # personalization only, not a routing filter, until specified.
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+      # 2026-10-06 confirmed wrong-business-type export (read-only audit of
+      # the 2026-10-02 run, data/leadgen.db): Avaz Media (avaz.com) is an
+      # assistive-communication (AAC) software company, not a jewelry/
+      # accessories business - a provider taxonomy/keyword stamp alone is
+      # not sufficient evidence of business type (CLAUDE.md §14/§32).
+      # Narrowly scoped to this one confirmed collision by exact domain -
+      # not a speculative industry-wide rule.
+      - field: company_domain
+        contains_any: [avaz.com]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+
+  - campaign_id: camp-04
+    campaign_name: "Leo Custom Packaging Boxes — All-Industry Custom Branded Packaging"
+    domain: leocustompackagingboxes.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("LEO Custom Packaging Boxes Emails Automation") - confirmed
+    # 2026-09-01. .env variable is GOOGLE_SHEETS_SPREADSHEET_ID6, not ID4 -
+    # see camp-03's note above on the env var numbering mismatch.
+    google_sheet_id: "1S3a0MqTXY9FeIqHN3iZKLePvDunNDTfl57sS7d9zxrA"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    mailboxes:
+      - mailbox1@leocustompackagingboxes.com
+      - mailbox2@leocustompackagingboxes.com
+      - mailbox3@leocustompackagingboxes.com
+      - mailbox4@leocustompackagingboxes.com
+    icp_rules:
+      industry_in:
+        - Food & Beverage
+        - Cosmetics & Beauty
+        - CBD & Wellness
+        - Pharmaceutical & Healthcare
+        - Candles & Home Fragrance
+        - Soap & Bath
+        - Vape & E-Cigarette
+        - Tobacco & Smoking
+        - Cannabis / Pre-Roll
+        - Apparel & Fashion
+        - Jewellery & Accessories
+        - Electronics & Accessories
+        - Pet Products
+        - Toys & Games
+        - Gifts
+        - Subscription Products
+        - Retail & FMCG
+        - E-commerce
+        - Stationery
+        - Automotive
+        - Industrial Products
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+      # 2026-10-06 confirmed wrong-business-type exports (read-only audit of
+      # the 2026-10-02 run, data/leadgen.db): each of these 4 real companies
+      # was stamped "Industrial Products" by a provider's own taxonomy
+      # bucket being too coarse for this ICP, despite being an unrelated
+      # business type - Cirius Therapeutics (biotech/pharma drug
+      # developer), Aya Healthcare (travel-nurse staffing agency), LumenVox
+      # (voice-recognition software), Fix Auto (auto body repair
+      # franchise). A taxonomy/keyword stamp alone is not sufficient
+      # evidence of business type (CLAUDE.md §14/§32). Narrowly scoped to
+      # these 4 confirmed collisions by exact domain - not a speculative
+      # industry-wide rule.
+      - field: company_domain
+        contains_any: [ciriustx.com, ayahealthcare.com, lumenvox.com, fixautousa.com]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+
+  - campaign_id: camp-05
+    campaign_name: "E-Liquid Boxes — E-Liquid / Vape Packaging"
+    domain: eliquidboxes.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("E liquid Boxes Emails Automation") - confirmed 2026-09-01.
+    google_sheet_id: "1X50r9wSimppRKB7326OirtjudokA6t67gte2_kM-8d0"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    # 2026-09-21 correction: real approved allocation is 2 mailboxes for
+    # this campaign (see CLAUDE.md Section 2's confirmed table) - was
+    # mistakenly configured with 4.
+    mailboxes:
+      - mailbox1@eliquidboxes.com
+      - mailbox2@eliquidboxes.com
+    icp_rules:
+      # No explicit industry list in the PDF for this domain — mapped from
+      # its stated product scope (e-liquid/vape ecosystem, explicit
+      # "CBD/Wellness Related" section). See taxonomy note above.
+      industry_in:
+        - Vape & E-Cigarette
+        - CBD & Wellness
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+    # KEYWORD leads-finder source (2026-09-11) - the method the client used
+    # manually for e-liquid, now wired into the daily 08:00 deficit cycle
+    # for the 4 specialist campaigns. Passed to the pipelinelabs/leads-finder
+    # Actor's companyKeywordIncludes / companyNameIncludes (emailStatus
+    # "verified" + USA geography are applied by the adapter). Every email
+    # still passes the project's own verification chain (Actor "verified"
+    # is Apollo/Lusha/ZoomInfo's, never this project's - CLAUDE.md 12A).
+    leadsfinder_keywords:
+      # EXPANDED 2026-09-21: the original narrow e-liquid terms ran dry (the
+      # Actor only re-delivers leads it has not already sent us). Added
+      # vape-specific terms only - validated by live countOnly + sample
+      # probes (scripts/run_diagnostic_keyword_expansion_probe_20260921.py):
+      # +~230 buyer-title matches, sample all genuine vape brands/shops.
+      # DELIBERATELY NOT added: "nicotine" (returns nootropics/laser clinics),
+      # "juice" (returns Starbucks/juice bars), "smoke shop" (camp-06's space).
+      company_keyword_includes: [
+        "e-liquid", "eliquid", "vape juice", "e-juice", "ejuice",
+        "vape", "vaping", "vape shop", "vape products", "vape wholesale", "vape liquid",
+        "e-cigarette", "electronic cigarette", "e-liquid manufacturer", "premium e-liquid",
+        "vape manufacturer",
+      ]
+      # 2026-09-25 (second expansion, precision-first): the terms above were
+      # fully consumed on the project's Apify account (every state slice
+      # returned only leads already in our DB). Candidates were tested with
+      # free countOnly probes + real samples reviewed by eye
+      # (scripts/run_diagnostic_keyword_research_camp05_camp08_20260925.py,
+      # ..._shortlist_validation_20260925.py). ADDED only what fit an e-liquid/
+      # vape packaging buyer: name "vapes" / "ecig" (20 of 20 new leads were
+      # genuine vape brands/shops) + keyword "vape manufacturer". REJECTED:
+      # "vaporizer" (nail salon, cannabis pens), "vape accessories"/"vape
+      # brand" (100% already in DB), "vape store" (mostly dups, doubtful new),
+      # "e-cig"/"ecig" as keywords (noise like an IR firm), "nicotine salts" (0).
+      # 2026-10-06 Category A vocabulary audit (approved): "vape pod" and
+      # "disposable vape" added as corroboration/discovery terms - both are
+      # explicit PDF-documented product categories (Docs/campaigns/
+      # custom_packaging_domain_details_only.pdf, eliquidboxes.com's "Vape
+      # Pods"/"Disposable Vape Products"), compound phrases with no
+      # meaningful collision risk (unlike bare "pod"/"cartridge", which were
+      # explicitly rejected in that same audit).
+      company_name_includes: ["e-liquid", "eliquid", "vape", "e-juice", "ejuice", "e liquid", "vapor", "vapors", "vapes", "ecig", "vape pod", "disposable vape"]
+      stamp_industry: "Vape & E-Cigarette"
+
+  - campaign_id: camp-06
+    campaign_name: "Custom Cigarette Packaging — Cigarette / Tobacco / Cigar / Smoking Packaging"
+    domain: customcigarettepackaging.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("Custom Cigarette Packaging Emails Automation") - confirmed
+    # 2026-09-01. .env variable is GOOGLE_SHEETS_SPREADSHEET_ID3, not ID6 -
+    # see camp-03's note above on the env var numbering mismatch.
+    google_sheet_id: "1DL7F5_GBjnRskpRUdEZvHYrjyxZOdZKWP269bvCWIGQ"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    mailboxes:
+      - mailbox1@customcigarettepackaging.com
+      - mailbox2@customcigarettepackaging.com
+    icp_rules:
+      # No explicit industry list in the PDF — mapped from its stated
+      # scope: cigarette/tobacco/cigar/smoking, explicit "Cannabis /
+      # Pre-Roll" section, and explicit "Adjacent: Vape Products..."
+      # section. See taxonomy note above.
+      industry_in:
+        - Tobacco & Smoking
+        - Cannabis / Pre-Roll
+        - Vape & E-Cigarette
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      #
+      # 2026-10-06 Category A vocabulary audit (approved, camp-06 only):
+      # "Director of Purchasing" added alongside the existing "Purchasing
+      # Director" - the SAME already-approved role, just the "X of Y"
+      # phrasing variant (word-boundary matching does not reorder words, so
+      # both spellings must be listed explicitly, same convention already
+      # used for "Director of Supply Chain"/"Supply Chain Director" above).
+      # Closes a real gap seen in live camp-06 data (Garland C Norris Co.'s
+      # "Director of Purchasing and Marketing" was not recognized). Zero new
+      # false-positive risk - no new role is being approved, only a wording
+      # variant of one already on the confirmed list.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Director of Purchasing
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+      # 2026-10-06 confirmed wrong-business-type exports (read-only audit of
+      # the 2026-10-02 run, data/leadgen.db): Eastern Carolina Organics
+      # (organic produce distributor) and Beretta Tube Company (industrial
+      # steel tubing manufacturer) were stamped "Tobacco & Smoking" by a
+      # provider taxonomy bucket too coarse for this ICP - neither is a
+      # tobacco/smoking business. A taxonomy stamp alone is not sufficient
+      # evidence of business type (CLAUDE.md §14/§32). Narrowly scoped to
+      # these 2 confirmed collisions by exact domain - not a speculative
+      # industry-wide rule.
+      - field: company_domain
+        contains_any: [easterncarolinaorganics.com, berettatube.com]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+    # KEYWORD leads-finder source (2026-09-11) - see camp-05's note.
+    leadsfinder_keywords:
+      # NARROWED 2026-09-22: camp-06 converted far worse than camp-05/camp-08
+      # (2026-09-22 manual replenishment: heavy "unmatched" rates, e.g. 12 of
+      # 30 in one Florida batch). Investigated with free countOnly probes +
+      # real samples (scripts/run_diagnostic_camp06_quality_probe_20260922.py)
+      # before touching anything, term by term:
+      #   - bare company_name "rolling" was the one CONFIRMED false-positive
+      #     source: 8/8 sampled were off-target (Rolling Energy Resources,
+      #     Rolling Insights, Rolling Live Studios, "rolling greens" -
+      #     literally a landscaping company whose Brand Marketing Manager
+      #     showed up as an unmatched lead). Removed - costs nothing real,
+      #     since the keyword "rolling papers" below already covers the
+      #     genuine case (its own sample: Kush Groove, Great American
+      #     Rolling Paper Co, Good Times Tobacco - all on-target) and stays.
+      #   - "smoke shop" (name) sampled 8/8 on-target (Famous Smoke Shop,
+      #     Twins Smoke Shop) - kept unchanged.
+      #   - "smoking accessories" (keyword) sampled on-target smoking-
+      #     accessories brands (Hemper, Session Goods) - kept unchanged.
+      #   - the REMAINING off-target noise (American Lung Association, a
+      #     credit union, ad agencies) comes through the core "tobacco" /
+      #     "cigarette" / "cigar" terms, which cannot be narrowed without
+      #     also losing genuine hits (Philip Morris, Swisher, Oliva Cigar,
+      #     Nat Sherman, Thompson Cigar all appeared through these same
+      #     terms) - this is the ICP score gate correctly doing its job
+      #     (CLAUDE.md §12A/§14), not a keyword-list defect, so left as is.
+      company_keyword_includes: ["cigarette", "tobacco", "cigar", "rolling papers", "pre-roll", "smoking accessories"]
+      # 2026-10-06 Category A vocabulary audit (approved): "cigarillo",
+      # "humidor", "tobacconist" added - all specific, low-ambiguity
+      # tobacco-trade terms (confirmed against Docs/campaigns/
+      # custom_packaging_domain_details_only.pdf's "Cigars"/"Tobacco"
+      # sections), unlike bare "pipe"/"filter"/"lighter" which were
+      # explicitly rejected in that same audit for off-ICP collision risk.
+      company_name_includes: ["tobacco", "cigar", "cigarette", "smoke shop", "cigarillo", "humidor", "tobacconist"]
+      stamp_industry: "Tobacco & Smoking"
+
+  - campaign_id: camp-07
+    campaign_name: "Custom Candle Packaging — Candle / Home Fragrance Packaging"
+    domain: customcandlepackaging.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("Custom Candle Packaging Emails Automation") - confirmed
+    # 2026-09-01. .env variable is GOOGLE_SHEETS_SPREADSHEET_ID8, not ID7 -
+    # see camp-03's note above on the env var numbering mismatch.
+    google_sheet_id: "1gBRp5aLW34PF-bJEk2Qqc8F_pTmLzjPseCfadCN-8d0"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    # 2026-09-21 correction: real approved allocation is 4 mailboxes for
+    # this campaign (see CLAUDE.md Section 2's confirmed table) - was
+    # mistakenly configured with 2.
+    mailboxes:
+      - mailbox1@customcandlepackaging.com
+      - mailbox2@customcandlepackaging.com
+      - mailbox3@customcandlepackaging.com
+      - mailbox4@customcandlepackaging.com
+    icp_rules:
+      # No explicit industry list in the PDF — this is the candle/
+      # home-fragrance specialist domain. See taxonomy note above.
+      industry_in:
+        - Candles & Home Fragrance
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+      # 2026-10-06 confirmed wrong-business-type exports (read-only audit of
+      # the 2026-10-02 run, data/leadgen.db): European Wax Center
+      # (waxcenter.com) is a hair-removal salon chain - it matched via the
+      # legitimate "wax" company-name keyword below, but "wax" in this ICP
+      # means candle wax, not a waxing/hair-removal service, so the keyword
+      # match alone was not sufficient evidence of business type (CLAUDE.md
+      # §14/§32). Fragrance Marketing Group is a marketing AGENCY that
+      # serves the fragrance industry, not a candle/home-fragrance company
+      # itself - a supplier/agency mistaken for the target ICP. Narrowly
+      # scoped to these 2 confirmed collisions by exact domain - not a
+      # speculative industry-wide rule.
+      - field: company_domain
+        contains_any: [waxcenter.com, fragrancemarketinggroup.com]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+    # KEYWORD leads-finder source (2026-09-11) - see camp-05's note.
+    leadsfinder_keywords:
+      company_keyword_includes: ["candle", "scented candle", "soy candle", "home fragrance", "wax melt", "reed diffuser"]
+      # 2026-10-06 Category A vocabulary audit (approved): "jar candle",
+      # "tealight", "votive candle", "aromatherapy candle" added - all
+      # specific candle-type terms confirmed against Docs/campaigns/
+      # custom_packaging_domain_details_only.pdf's "Candle Types" section,
+      # unlike bare "jar"/"melt"/"diffuser" which were explicitly rejected
+      # in that same audit for off-ICP collision risk (jam/preserve jars,
+      # generic "melt", essential-oil MLM "diffuser" brands).
+      # 2026-10-24 client-approved tightening: "chandler", "wick" and
+      # standalone "wax" REMOVED. A read-only audit of camp-07's 87 real
+      # exports showed every match made ONLY by "chandler" (13/13 - a surname:
+      # law firms, a chamber of commerce, a choir, roofing, a vineyard) or
+      # ONLY by "wick" (4/4 - agencies, a law firm) was not a candle business,
+      # and standalone "wax" mostly matched waxing salons; these words were
+      # also sent to the paid Actor as companyNameIncludes filters. Replaced
+      # with candle-specific phrases ("wax melt" stays in
+      # company_keyword_includes above).
+      company_name_includes: ["candle", "fragrance", "jar candle", "tealight", "votive candle", "aromatherapy candle", "scented candles", "candle brand", "candle maker"]
+      stamp_industry: "Candles & Home Fragrance"
+
+  - campaign_id: camp-08
+    campaign_name: "Custom Soap Packaging — Soap / Bath / Body Care Packaging"
+    domain: customsoappackaging.com
+    # Real Sheet ID cross-checked against the spreadsheet's own title
+    # ("Custom Soap Packaging Emails Automation") - confirmed 2026-09-01.
+    # .env variable is GOOGLE_SHEETS_SPREADSHEET_ID4, not ID8 - see
+    # camp-03's note above on the env var numbering mismatch.
+    google_sheet_id: "1JXfLRKQxv7YKaqIe8uD9-2noQQ7RppgMpdv3WrnwVY8"
+    sheet_tab: Leads
+    priority: 10
+    active: true
+    config_version: 3
+    # 2026-09-21 correction: real approved allocation is 4 mailboxes for
+    # this campaign (see CLAUDE.md Section 2's confirmed table) - was
+    # mistakenly configured with 1 ("only-mailbox@..."), renamed to the
+    # same mailboxN@ convention every other campaign uses.
+    mailboxes:
+      - mailbox1@customsoappackaging.com
+      - mailbox2@customsoappackaging.com
+      - mailbox3@customsoappackaging.com
+      - mailbox4@customsoappackaging.com
+    icp_rules:
+      # No explicit industry list in the PDF — this is the soap/bath/body
+      # specialist domain. See taxonomy note above.
+      industry_in:
+        - Soap & Bath
+      geography_in: [United States]
+      company_size_min: null
+      company_size_max: null
+      # CONFIRMED 2026-09-01 title-priority hierarchy: "Relevance determines
+      # eligibility. Seniority determines priority only after the role is
+      # relevant." A real production run surfaced a Senior VP of Public
+      # Relations scoring as an approved executive purely from the old
+      # separate "executive" tier's bare CEO/President/COO keywords - the
+      # role's actual FUNCTION (PR) was never relevant to this campaign.
+      #
+      # Fix: the explicitly-approved executive titles (Founder/Owner/
+      # Co-Founder/CEO/President - COO is NOT on the client's confirmed
+      # list this time, unlike the prior draft; do not silently re-add it)
+      # are folded directly into title_keywords_primary, at FULL primary
+      # weight, alongside the confirmed First Priority functional roles
+      # (procurement/purchasing/supply chain/packaging) - these are all one
+      # priority tier now, not a separate lower-weighted "executive" tier.
+      # title_keywords_executive stays declared (schema/weights untouched
+      # per "preserve the existing architecture") but deliberately empty -
+      # nothing should ever match there again.
+      #
+      # Supply Chain moved UP from secondary to primary (First Priority) per
+      # the client's confirmed list. Operations stays secondary (Second
+      # Priority), joined by the newly confirmed Product/Brand/General
+      # Manager roles. Both "X of Y" and "Y X" phrasings are listed
+      # explicitly (e.g. "Director of Supply Chain" AND "Supply Chain
+      # Director") since word-boundary keyword matching does not reorder
+      # words - leadgen/common/text_matching.py.
+      #
+      # A title matching only because it contains a seniority word (VP,
+      # SVP, Director, Head, Senior, etc.) with NO relevant function attached
+      # (e.g. "VP Finance", "Director HR", "Chief Information Officer")
+      # continues to score 0 on this dimension - no keyword here is a bare
+      # seniority word on its own.
+      title_keywords_primary:
+        - Founder
+        - Co-Founder
+        - Owner
+        - CEO
+        - President
+        - Procurement Manager
+        - Purchasing Manager
+        - Procurement Director
+        - Purchasing Director
+        - Head of Procurement
+        - Head of Purchasing
+        - Strategic Sourcing Manager
+        - Sourcing Manager
+        - Buyer
+        - Senior Buyer
+        - Category Manager
+        - Category Buyer
+        - Supply Chain Manager
+        - Supply Chain Director
+        - Director of Supply Chain
+        - VP Supply Chain
+        - Packaging Manager
+        - Packaging Procurement
+        - Director of Packaging
+        - Packaging Development Manager
+        - Packaging Engineer
+        - Senior Packaging Engineer
+      title_keywords_secondary:
+        - Operations Manager
+        - Operations Director
+        - Director of Operations
+        - VP Operations
+        - Product Manager
+        - Brand Manager
+        - General Manager
+      # COO deliberately kept (2026-09-01 follow-up): a relevant senior
+      # operational decision-maker, but explicitly NOT part of the
+      # confirmed First Priority list, so it stays in this lower-weighted
+      # tier rather than title_keywords_primary - it must never outrank
+      # Founder/Owner/Co-Founder/CEO/President or the confirmed
+      # procurement/purchasing/supply-chain/packaging roles. No other
+      # bare seniority word belongs here - see leadgen/scoring/icp.py's
+      # confirmed-hierarchy tests for the "seniority alone is not enough"
+      # regression coverage this must never violate.
+      title_keywords_executive:
+        - COO
+    minimum_score: 60
+    exclusions:
+      - field: job_title
+        contains_any: [HR, Recruiter, IT, Accountant, Sales Representative, Customer Service, Administrative]
+    template_ids:
+      subject_template_id: ""
+      body_template_id: ""
+      sequence_id: ""
+    # KEYWORD leads-finder source (2026-09-11) - see camp-05's note.
+    leadsfinder_keywords:
+      # EXPANDED 2026-09-21: the original soap terms ran dry in every state
+      # slice tried (the Actor only re-delivers leads it has not already sent
+      # us). Added soap/bath/body-care terms validated by live countOnly +
+      # sample probes (scripts/run_diagnostic_keyword_expansion_probe_
+      # 20260921.py): +~590 buyer-title matches, 22 of 25 sampled NEW and
+      # on-target. DELIBERATELY NOT added (probes showed off-target hits):
+      # "handcrafted" (breweries/clothing/jewelry), "body care" and "skin care
+      # products" (hospitals, Ulta/Sephora corporate), "bath products"
+      # (bathtub/fixture makers), "essential oils" (MLMs/media companies).
+      company_keyword_includes: [
+        "soap", "bar soap", "castile soap", "body wash", "bath bomb", "handmade soap",
+        "bath and body", "bath salts", "body scrub", "sugar scrub", "body butter", "goat milk soap",
+        "shampoo bar", "artisan soap", "cold process soap", "bath bombs", "handmade skincare", "natural skincare",
+        "organic soap", "bath fizzies",
+      ]
+      # 2026-09-25 (second expansion, precision-first): every state slice for
+      # the terms above came back empty on the project's Apify account.
+      # Candidates were tested with free countOnly probes + real samples
+      # reviewed by eye and each noisy hit traced back to the term that
+      # produced it (scripts/run_diagnostic_keyword_research_camp05_camp08_
+      # 20260925.py, ..._shortlist_validation_20260925.py). ADDED only terms
+      # whose results were all soap/bath makers: keywords "organic soap",
+      # "bath fizzies"; company names "soap co", "soapery". REJECTED (traced
+      # off-target hits): "bubble bath" (Maid to Shine cleaning service +
+      # cosmetics), "soap maker" (Actz Cosmetics), "shower gel" (makeup
+      # brand), "natural soap" ("Hospital Wing"), "soap company" (education
+      # nonprofit), "liquid soap" (laundry-detergent fundraiser), "hand
+      # soap" (cleaning cos.), name "bath" (Bed Bath & Beyond, kitchen/bath
+      # remodelers), name "botanical" (botanical gardens, a zoo), "bath oil"
+      # (industrial heaters), "body oil" (supplement cos.). HELD OUT as
+      # body-care-adjacent, outside soap/bath: "lip balm", "natural deodorant".
+      company_name_includes: ["soap", "suds", "lather", "bath & body", "soapworks", "apothecary", "soap co", "soapery"]
+      stamp_industry: "Soap & Bath"

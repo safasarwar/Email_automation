@@ -1,0 +1,77 @@
+# Apify Actor configuration (2026-09-18/19 "final production-completion"
+# tasks) — config-driven, so no Actor ID/input/field-mapping is ever
+# hard-coded into leadgen/sourcing/apify_company_discovery.py or
+# apify_contact_discovery.py's own Python.
+#
+# ACTIVE ACTOR (2026-09-19): pipelinelabs/leads-finder-with-emails-apollo-
+# lusha-zoominfo — confirmed real via two controlled calls (see
+# scripts/run_real_apify_pipelinelabs_leads_finder_test_20260919.py):
+# returns company name/domain/industry/geography/size/revenue AND
+# person first/last name/title/seniority/email/phone/LinkedIn URL in one
+# record. Genuine data-provenance caveat (documented, not hidden): this
+# actor's own listing claims an "independent database, not a live
+# scraper," which is an unverified vendor claim; every returned record
+# also carries personal + company LinkedIn URLs, real evidence the
+# underlying data plausibly originates from LinkedIn. The user reviewed
+# this concern directly and explicitly authorized proceeding regardless.
+#
+# COST: cost_tier is "free_budget" in config/cost_policy.yaml
+# (apify_company_discovery / apify_contact_discovery / apify_domain_
+# resolution, updated 2026-09-20/2026-09-07) — real Actor runs consume the
+# account's tracked, real, finite monthly free allowance (config/
+# cost_policy.yaml's quota_pools, refreshed via refresh_apify_budget_pool()),
+# not an unlimited free tier. paid_usage_authorized stays permanently
+# false: any spend BEYOND that tracked free allowance remains structurally
+# prohibited and requires a separate human decision — this comment
+# previously said cost_tier stayed "paid" pending that decision; it was
+# corrected once cost_tier was actually promoted to free_budget.
+#
+# The earlier code_crafter/leads-finder Actor was tested and found to
+# block API access entirely on the free Apify plan (a real HTTP 201
+# wrapping an {"error": "..."} payload) - not configured here.
+company_discovery_actors:
+  pipelinelabs_leads_finder:
+    actor_id: "pipelinelabs~leads-finder-with-emails-apollo-lusha-zoominfo"
+    # field_map: our canonical CompanyCandidate field -> the Actor's own
+    # real output field name (confirmed 2026-09-19, NOT guessed).
+    # companyDomain, not companyWebsite - a real bug this project's own
+    # 2026-09-19 confirmation call caught and fixed.
+    field_map:
+      name: "companyName"
+      website: "companyDomain"
+      source_record_id: "companyLinkedinUrl"
+    max_items: 10
+    max_total_charge_usd: 1.0
+
+contact_discovery_actors:
+  pipelinelabs_leads_finder:
+    actor_id: "pipelinelabs~leads-finder-with-emails-apollo-lusha-zoominfo"
+    field_map:
+      first_name: "firstName"
+      last_name: "lastName"
+      job_title: "title"
+      email: "email"
+    # The one real input field confirmed to scope a search to a specific
+    # already-known company (leadgen/sourcing/apify_contact_discovery.py's
+    # company_name_filter_key) - this Actor has no confirmed domain-based
+    # company filter, only a name-based one.
+    company_name_filter_key: "companyNameIncludes"
+    max_items: 5
+    max_total_charge_usd: 1.0
+
+# 2026-10-12 TEMPORARY "BounceVerify-first" verification arrangement (see
+# config/pipeline.yaml verification_mode / leadgen/verification/
+# bounceverify_verify.py's own module docstring). actor_id confirmed via
+# Apify's own public actor metadata endpoint (GET /v2/acts/bounceverify~
+# bounceverify-email-verifier), NOT guessed. One real Actor run per
+# verify() call, for exactly one email (leadgen/verification/email_verify.py's
+# VerificationProvider.verify(email) is a per-email interface) -
+# max_total_charge_usd below is a generous per-call ceiling given the
+# documented real cost is $0.00089/email (confirmed PAID, cost_tier: paid
+# in config/cost_policy.yaml - see that file's own entry for the full cost
+# determination; paid_usage_authorized must be set true by a human before
+# any real call can succeed).
+email_verification_actors:
+  bounceverify_email_verifier:
+    actor_id: "bounceverify~bounceverify-email-verifier"
+    max_total_charge_usd: 0.01

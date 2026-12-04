@@ -1,0 +1,80 @@
+# Company-discovery source PRIORITY (2026-09-14, "provider-independent
+# company discovery" — source priority must be configuration-driven, not
+# hard-coded in Python). Consumed by
+# leadgen/sourcing/hunter_location_source.py's
+# plan_fallback_aware_sourcing_for_location() /
+# build_fallback_aware_industry_scoped_adapter() via
+# leadgen.campaigns.loader.load_company_discovery_source_priority().
+#
+# `priority` is the ORDER leadgen/sourcing/company_discovery_fallback.py's
+# FallbackCompanyDiscoveryProvider tries registered sources in, for every
+# canonical industry that has a mapping from more than one of them — the
+# first one to return usable (non-empty) results wins; the rest are never
+# called (CLAUDE.md §31 cost control). Each name here must be a source this
+# project's code actually knows how to build (see
+# hunter_location_source.py's `available_providers` mapping) — an unknown
+# name is silently skipped, never invented.
+#
+# A source's ENABLE/DISABLE state (whether it may ever make a real call at
+# all) is a SEPARATE, existing concern: config/cost_policy.yaml. This file
+# only controls ORDER among whichever sources cost_policy currently
+# permits — removing/reordering an entry here never bypasses that gate.
+#
+# Hunter is listed first because it is this project's confirmed-preferred
+# company-discovery source (richer data, already-approved account,
+# real-call-confirmed working) — changing this file's order requires no
+# Python code change.
+#
+# la_open_data_company_discovery (2026-09-16) — the City of Los Angeles
+# Office of Finance's public business-license open dataset (see
+# leadgen/sourcing/la_open_data_company_discovery.py's module docstring).
+# Supplies company IDENTITY only, never a domain, so a company from this
+# source cannot reach contact discovery unless a domain-resolution provider
+# is separately configured (none exists yet — see leadgen/sourcing/
+# company_discovery.py DomainResolutionProvider). Its cost_policy entry
+# stays enabled: false pending an explicit human activation decision (same
+# precedent as every other new source in this project) — see
+# config/cost_policy.yaml.
+#
+# overture_places_company_discovery (2026-09-17) — Overture Maps
+# Foundation's public Places dataset (see leadgen/sourcing/
+# overture_places_company_discovery.py's module docstring). It can supply
+# BOTH company identity AND a real website/domain (when Overture's own
+# record has one), so a company from it can potentially reach contact
+# discovery immediately — unlike the LA open-data source. Its cost_policy
+# entry stays enabled: false pending an explicit human activation decision.
+#
+# apify_company_discovery (2026-09-19) — pipelinelabs/leads-finder-with-
+# emails-apollo-lusha-zoominfo (see leadgen/sourcing/
+# apify_company_discovery.py's module docstring and config/
+# apify_actors.yaml). Listed second, right after Hunter, per this task's
+# explicit desired order ("Hunter -> Apify -> Overture -> LA Open Data") —
+# confirmed via real controlled calls to return company name/domain/
+# industry/geography/size/revenue together. Its cost_policy entry is
+# enabled/approved (the client's chosen active fallback) but cost_tier:
+# paid with paid_usage_authorized: false, so it is NOT actually callable
+# through the normal cost_policy gate without a separate, explicit human
+# authorization of real spend (CLAUDE.md §12B) — its position here is
+# ready for the moment that decision is made.
+#
+# osm_overpass_company_discovery (re-added 2026-09-07, explicit human
+# authorization: "I am explicitly authorizing you to activate the existing
+# OSM candle source path... Enable OSM only for legitimate candle/home-
+# fragrance company discovery"). Its 2026-09-13 real confirmation found it
+# B2B-unsuitable for this ICP generally (5-for-5 consumer retail results
+# for shop=e-cigarette) - that finding is UNCHANGED and still applies to
+# every OSM-mapped industry other than "Candles & Home Fragrance". Real
+# scoping to ONLY that one industry happens at the wiring layer (scripts/
+# run_location_sourcing_cycle.py's _build_location_source_adapter_factory)
+# by filtering the loaded config/osm_industry_mapping.yaml before it is
+# ever passed to the planning layer - this priority-list entry alone does
+# NOT reactivate OSM for Vape & E-Cigarette/Pet Products/Toys & Games/
+# Stationery/Cannabis. Listed last: every other source is tried first for
+# any industry they also cover (none currently overlap "Candles & Home
+# Fragrance", but this keeps the documented preference order honest).
+priority:
+  - hunter_discover
+  - apify_company_discovery
+  - overture_places_company_discovery
+  - la_open_data_company_discovery
+  - osm_overpass_company_discovery

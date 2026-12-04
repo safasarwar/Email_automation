@@ -1,0 +1,31 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+data/*.db
+data/*.sqlite3
+data/locks/
+*.log
+.DS_Store
+credentials/
+*.json.key
+
+# ReachInbox blocklist exports (contain personal email addresses)
+data/reachinbox/
+
+# 2026-11-19 qualification audits (contain contact emails)
+data/audits/
+.claude/settings.local.json
+
+# 2026-12-04 first commit: never commit lead data or credentials
+# DB backups (full lead data; data/*.db does not cover subfolders)
+data/backups/
+# MCP config holds an authorization token
+.mcp.json
+# lead-export datasets (contact names/emails)
+Docs/campaigns/dataset_*.csv
+# one-off manual import scripts with hard-coded real lead emails (already run)
+scripts/run_manual_eliquid_apify_import_20260910.py
+scripts/run_manual_soap_camp08_replenishment_20260911.py
+scripts/run_manual_soap_csv_import_20260910.py

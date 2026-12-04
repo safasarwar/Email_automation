@@ -1,0 +1,251 @@
+# Homepage-verification classifier (2026-10-27) - OFFLINE EVALUATION ONLY.
+# leadgen/verification/homepage_evidence.py reads a company's own public
+# homepage (one GET, robots.txt respected) and keeps ONLY four text fields:
+# <title>, <meta name="description">, <meta property="og:description"> and
+# schema.org @type values. It is NOT wired into qualification: no lead is
+# qualified, rejected or exported because of it (cost_policy.yaml
+# homepage_evidence_live_qualification stays disabled).
+#
+# Outcomes per (lead, campaign):
+#   irrelevant - the homepage describes a SERVICE / VENUE business (gym,
+#                clinic, salon, law firm, HVAC, ...) and shows no product
+#                evidence for the lead's industry;
+#   relevant   - product evidence for the lead's industry (the specialist
+#                campaign's own vocabulary, or the industry terms below)
+#                AND a product/shop signal, with NO service evidence;
+#   uncertain  - everything else: fetch blocked or failed, robots.txt
+#                unreadable or disallowing, no text, mixed or weak evidence.
+#                `uncertain` can NEVER qualify a lead.
+# All matching is whole-word, case-insensitive (the project's shared
+# matcher). Terms are deliberately specific; generic words that appear on
+# every kind of site ("wellness", "care", "health", "services") are NOT
+# service evidence on their own.
+
+fetch:
+  timeout_seconds: 10
+  max_bytes: 204800          # 200 KB
+  cache_days: 90
+  # 2026-10-30 retry policy for TEMPORARY failures only (HTTP 429, 5xx,
+  # timeouts): no new request before retry_backoff_hours x 2^(attempt-1)
+  # (6h, 12h, ...), and at most retry_max_attempts requests in all - after
+  # that the site stays unconfirmed until cache_days expire. HTTP 401/403 and
+  # robots.txt disallow are permanent: cached, never retried early.
+  retry_backoff_hours: 6
+  retry_max_attempts: 3
+  user_agent: "Mozilla/5.0 (compatible; LeadResearchBot/1.0; homepage-evidence)"
+
+service_terms:
+  - gym
+  - fitness center
+  - fitness studio
+  - health club
+  - yoga studio
+  - hot yoga
+  - pilates
+  - crossfit
+  - personal training
+  - personal trainer
+  - physical therapy
+  - physiotherapy
+  - chiropractic
+  - chiropractor
+  - urgent care
+  - medical clinic
+  - walk-in clinic
+  - primary care
+  - hospital
+  - dentist
+  - dental lab
+  - dental laboratory
+  - dental practice
+  - orthodontics
+  - massage therapy
+  - therapeutic massage
+  - massage school
+  - day spa
+  - med spa
+  - hair salon
+  - nail salon
+  - barbershop
+  - law firm
+  - attorney
+  - attorneys
+  - lawyer
+  - insurance agency
+  - real estate
+  - realtor
+  - mortgage
+  - heating and air
+  - heating & air
+  - hvac
+  - plumbing
+  - roofing
+  - general contractor
+  - construction company
+  - landscaping
+  - restaurant
+  - catering
+  - hotel
+  - marketing agency
+  - advertising agency
+  - design agency
+  - consulting firm
+  - accounting firm
+  - cpa firm
+  - architects
+  - architecture firm
+  - photography studio
+  - portrait studio
+  - car dealership
+  - auto dealer
+  - powersports dealer
+  - boat dealer
+  - auto repair
+  - collision repair
+  - car wash
+  - staffing agency
+  - recruiting firm
+  - ymca
+  - church
+  - school of
+  - academy of
+  - office equipment
+  - copier
+  - managed print
+  # 2026-10-30: real cases - 'Soap on a Rope' (window & pressure washing),
+  # 'Bucket of Suds Mobile Detailing', cigar/bourbon bars (venues).
+  - pressure washing
+  - power washing
+  - window washing
+  - window cleaning
+  - cleaning services
+  - janitorial
+  - carpet cleaning
+  - mobile detailing
+  - auto detailing
+  - lounge
+  - cigar bar
+  - bourbon bar
+  - event venue
+  - festival
+
+service_schema_types:
+  - ExerciseGym
+  - HealthClub
+  - SportsActivityLocation
+  - SportsClub
+  - MedicalClinic
+  - MedicalBusiness
+  - Physician
+  - Dentist
+  - Hospital
+  - DaySpa
+  - HealthAndBeautyBusiness
+  - BeautySalon
+  - HairSalon
+  - NailSalon
+  - School
+  - EducationalOrganization
+  - CollegeOrUniversity
+  - LegalService
+  - Attorney
+  - InsuranceAgency
+  - RealEstateAgent
+  - HVACBusiness
+  - Plumber
+  - RoofingContractor
+  - GeneralContractor
+  - HomeAndConstructionBusiness
+  - Restaurant
+  - LodgingBusiness
+  - Hotel
+  - AutoDealer
+  - AutoRepair
+  - MotorcycleDealer
+  - EmploymentAgency
+  - ProfessionalService
+  - Church
+  - PlaceOfWorship
+
+product_signal_terms:
+  - shop
+  - shop now
+  - shop all
+  - buy
+  - buy now
+  - products
+  - our products
+  - collection
+  - collections
+  - handmade
+  - hand poured
+  - handcrafted
+  - small batch
+  - manufacturer
+  - manufacturing
+  - manufactures
+  - wholesale
+  - brand
+  - free shipping
+  - add to cart
+  - online store
+  - retailer
+  - made in usa
+  - made in the usa
+  # 2026-10-30: 'Natural Soy Candles Made in Michigan' (Kalamazoo Candle Co.),
+  # 'Manufacturers of organic soap', private-label makers. Checked on the
+  # 76 cached labelled homepages: no service/questionable business became relevant.
+  - made in
+  - manufacturers
+  - private label
+
+product_schema_types:
+  - Product
+  - ProductGroup
+  - Offer
+  - Store
+  - OnlineStore
+  - OnlineBusiness
+  - Brand
+
+# Industry product vocabulary for leads whose campaign has no keyword list.
+# A specialist campaign (leadsfinder_keywords in config/campaigns.yaml) uses
+# its OWN configured vocabulary instead. An industry not listed here can
+# never be classified `relevant` (always uncertain at best).
+industry_terms:
+  "Toys & Games": [toy, toys, games, board games, puzzle, puzzles, plush, stuffed animals]
+  "CBD & Wellness": [cbd, hemp, cannabidiol, delta-8, full spectrum]
+  "Industrial Products": [industrial, machinery, components, equipment manufacturer, fabrication]
+  "Cosmetics & Beauty": [skincare, skin care, cosmetics, makeup, beauty products]
+  "Food & Beverage": [food, snacks, coffee, tea, sauce, beverage, beverages, spices]
+  "Pet Products": [pet, pets, dog, dogs, cat, cats, pet food, treats]
+  "Jewellery & Accessories": [jewelry, jewellery, necklaces, earrings, rings, bracelets]
+  "Apparel & Fashion": [apparel, clothing, t-shirts, fashion, garments]
+  "Candles & Home Fragrance": [candle, candles, wax melts, reed diffuser, home fragrance]
+  "Soap & Bath": [soap, soaps, bath bombs, body wash, bath and body]
+  "Vape & E-Cigarette": [vape, vapes, e-liquid, eliquid, e-juice, vapor]
+  "Tobacco & Smoking": [cigar, cigars, tobacco, cigarettes, smoke shop]
+
+# 2026-11-16 client-authorized (Part 4 - business type). Read from the same
+# four homepage fields as above, whole-word and case-insensitive.
+#   nonprofit           -> outcome irrelevant (no product packaging need);
+#   reseller_retailer   -> reseller terms and NO own-brand terms: can never be
+#                          `relevant` (stays uncertain, never qualifies);
+#   private_label_retailer -> reseller AND own-brand terms: a shop with its own
+#                          products - keeps its product-evidence outcome;
+#   manufacturer_brand  -> own-brand terms; service / unknown -> unchanged.
+# Retailers are NOT rejected as such - only when nothing shows they make or
+# brand their own products. Keep terms specific: "donate" is deliberately
+# absent (product brands write "we donate 1%").
+business_type:
+  reseller_terms: [smoke shop, vape shop, head shop, tobacco shop, tobacconist, liquor store, wine and spirits,
+                   dispensary, authorized dealer, authorized retailer, brands we carry, top brands, shop by brand,
+                   all major brands, largest selection, huge selection, wide selection, name brands,
+                   convenience store, gas station, duty free, department store, outlet]
+  own_brand_terms: [handmade, hand made, handcrafted, hand-poured, hand poured, small batch, small-batch,
+                    made in usa, made in the usa, made in america, our own, own brand, private label, we make,
+                    we manufacture, manufacturer, manufacturing, manufactured, house blend, house-made, artisan,
+                    artisanal]
+  nonprofit_terms: [nonprofit, non-profit, not-for-profit, 501(c)(3), 501c3, charitable organization,
+                    charity organization]
+  nonprofit_schema_types: [NGO]

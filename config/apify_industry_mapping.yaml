@@ -1,0 +1,32 @@
+# Apify (pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo)
+# company-industry mapping (2026-09-19) — mirrors config/
+# hunter_industry_mapping.yaml's discipline exactly: only real, CONFIRMED
+# taxonomy values (never guessed), confirmed by two real HTTP 400 error
+# responses that each listed this Actor's/its sibling's full valid
+# `companyIndustryIncludes` enum (a LinkedIn-style company-industry
+# taxonomy, Title Case) — see Docs/sourcing/hunter_industry_mapping_audit.md's
+# 2026-09-19 addendum for the full list.
+#
+# CBD & Wellness / Industrial Products: SPECIFIC, confirmed real matches -
+# "Health, Wellness & Fitness" and "Industrial Automation"/"Machinery" are
+# real values in the confirmed enum, not broad-parent substitutes. These
+# are the FIRST genuinely specific source mapping either of these two
+# previously fully-unsourceable industries has ever had in this project.
+#
+# Toys & Games: no toy-specific category exists in the confirmed enum: the
+# closest real value is the broad "Consumer Goods" - included anyway
+# because a real, controlled test (2026-09-19) using exactly this category
+# + Los Angeles genuinely surfaced an ICP-relevant result (a real "Toy
+# Design and Product Development" role at a real LA-area consumer-products
+# company) - real-data-validated, not merely taxonomy-plausible. This is a
+# deliberately narrow exception to the "no broad-parent substitution"
+# discipline, made because real evidence (not assumption) supports it.
+#
+# Every other canonical industry (Candles & Home Fragrance, Vape &
+# E-Cigarette, Pet Products, Cannabis / Pre-Roll, Gifts, Stationery,
+# Seasonal Products, Subscription Products) has no defensible match in the
+# confirmed enum and is deliberately left unmapped here.
+mapping:
+  "CBD & Wellness": ["Health, Wellness & Fitness"]
+  "Industrial Products": ["Industrial Automation", "Machinery"]
+  "Toys & Games": ["Consumer Goods"]

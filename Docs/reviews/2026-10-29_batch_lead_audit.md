@@ -1,0 +1,22 @@
+# Batch lead audit and proposed import, 2026-10-29
+
+Source: the isolated dry-run batch (`data/replenishment_batch_20261028.db`). Evidence is what the batch recorded: the Actor matched the search term in the company's own keywords/name, the company name/domain names the campaign's product (the router's evidence rule), and the router's ICP score and title tier. No website was checked. Every email was verified by the free chain (EmailAwesome VALID) on 2026-10-28; under the 30-day rule it stays exportable until 2026-11-27.
+
+| decision | lead_id | company | domain | contact | title | destination | score / tier | email | in production? | reason |
+|---|---|---|---|---|---|---|---|---|---|---|
+| import | `06d3340e70354abeabba14e3c5d639ee` | soap on a rope | soaponaropeinc.com | Brady King | Owner | camp-08 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Soap on a Rope - the company name is a soap product; owner |
+| import | `15de28d787b44e8d93fd3d21c8eef074` | naples soap company | naplessoap.com | Billy Zebe | CEO | camp-08 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Naples Soap Company - soap maker by name; CEO; first of two contacts |
+| hold | `641341fe3a2448948ffcf3d198160b6b` | naples soap company | naplessoap.com | Deanna Wallin | CEO | camp-08 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Naples Soap Company second contact (also CEO) - one contact per company in the first import |
+| import | `44ce5bd2136c4959bd786081f648cfd9` | Oregon Soap Company | oregonsoapcompany.com | Robert Hales | President | camp-08 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Oregon Soap Company - soap maker by name; President |
+| import | `af0430b5f2ed4056bee99fd463829371` | Harlem Candle Co. | harlemcandlecompany.com | Teri Johnson | Founder, CEO | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Harlem Candle Co. - candle maker by name; Founder/CEO |
+| import | `bfd29a1098d64f6e8be912409e825d65` | kalamazoo candle company | kalamazoocandle.com | Adam Mcfarlin | CEO/Founder | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Kalamazoo Candle Company - candle maker by name; CEO/Founder |
+| import | `5109596ce0e944d78e5fe0f7895145ed` | barn candle company | barncandles.com | Rod Pontine | Owner | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Barn Candle Company - candle maker by name; Owner |
+| import | `a110f7e088f54a8e8bcdb944b15aa162` | candle warmers etc. | candlewarmers.com | Spencer Beesley | owner and chief operations officer | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Candle Warmers Etc. - the one selected contact: owner and chief operations officer |
+| hold | `09dc82df694c4159823686fd82baef54` | candle warmers etc. | candlewarmers.com | Brian Beesley | owner and director of product development | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Candle Warmers Etc. additional contact - one contact per company |
+| hold | `a2d6f612e1b3471fa43058c3294da0d0` | candle warmers etc | candlewarmers.com | Brett Heyland | Owner/Chief Sales Officer | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | Candle Warmers Etc. additional contact - one contact per company |
+| hold | `7a4461976e5f4eaab7235994419e2de5` | candle warmers etc. | candlewarmers.com | Jeff Gates | director of operations | camp-07 | 83 / secondary | verified 2026-10-28 | no (no lead, email, domain or source match) | Candle Warmers Etc. additional contact (secondary-tier title) - one contact per company |
+| hold | `84a59b8e1f344e8ca8c86bd4d158e3ac` | the roman candle | theromancandle.com | Brewer Stouffer | Founder & Owner | camp-07 | 100 / primary | verified 2026-10-28 | no (no lead, email, domain or source match) | The Roman Candle - the name alone does not establish a candle or product business |
+
+Suppressed: none. Open review entries: none. Exported anywhere: none.
+
+Import (not executed): leads + lead_sources + one `assigned` assignment + an OPEN review hold per row, in one transaction after a verified backup - see the JSON manifest beside this file.

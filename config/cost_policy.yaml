@@ -1,0 +1,737 @@
+# CLAUDE.md §12B. Source of truth for which external providers may be
+# called at all. leadgen/common/cost_policy.py enforces this at runtime —
+# this file alone does not protect anything; the gate must actually be
+# called by every adapter.
+#
+# This file grants permission narrowly, per provider, and ONLY per
+# provider. There is no top-level flag anywhere that disables enforcement
+# of the zero-cost policy itself — that check always runs, unconditionally.
+#
+# A provider is only ever called if enabled: true AND approved: true AND
+# cost_tier: free. A provider with cost_tier: paid is never called even if
+# enabled/approved, UNLESS that same provider's own paid_usage_authorized
+# is also true — a decision scoped to that one provider alone, never a
+# blanket switch that authorizes any other provider.
+#
+# cost_tier: unknown (or missing) is treated as paid — fail closed — until
+# a human confirms it is actually free and changes it deliberately.
+#
+# Nothing here is enabled by default. Turning a provider on, or authorizing
+# paid usage for one, is an explicit human edit to this file, made after
+# the provider is actually chosen and its real free-tier limits are known —
+# never invented, and never something pipeline code sets on its own.
+
+providers:
+  # Example shape — replace with the providers actually selected for this
+  # project. Every entry must be reviewed by a human before enabled: true.
+  example_provider:
+    enabled: false
+    approved: false
+    cost_tier: unknown            # free | paid | unknown (treated as paid)
+    paid_usage_authorized: false  # only consulted if cost_tier: paid;
+                                   # authorizes THIS provider only
+    notes: ""
+
+  # Manually verified in a prior session (auth/health check + one real
+  # Discover call, single page, zero credits consumed per Hunter's own
+  # docs — see conversation history). APPROVED for real pipeline use
+  # (2026-09-01) - the real integration (leadgen/sourcing/providers.py
+  # HunterDiscoverProvider) has been implemented and tested against mocks;
+  # this is the deliberate human decision turning it on. cost_tier stays
+  # free, paid_usage_authorized stays false — no paid usage is authorized
+  # by this change, only a free-tier call that was already confirmed free.
+  hunter_discover:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # confirmed free/unlimited - draws down no metered pool
+    notes: "Hunter Discover (company-only, no contact data) - confirmed free/unlimited by Hunter's docs and by real test calls. Approved for real pipeline use 2026-09-01."
+
+  # leadgen/sourcing/providers.py HunterDomainSearchProvider - PRIMARY
+  # contact-discovery method (finds a contact + email + verification in
+  # one call). cost_tier: free because Hunter's Free plan does not charge
+  # money for this (no billing method could ever be charged) — but unlike
+  # Discover, it draws down a LIMITED monthly quota (search credits).
+  # Exhausting that quota must map to quota_exhausted and stop, never
+  # trigger a paid plan/fallback (leadgen/common/cost_policy.py enforces
+  # this structurally regardless of this note). Manually verified with a
+  # real single call (malinandgoetz.com) in a prior session. APPROVED for
+  # real pipeline use (2026-09-01) — still strictly gated by
+  # leadgen/common/quota_policy.py's separate pre-call quota check below;
+  # enabling this here does not by itself permit a call when the
+  # persisted quota observation is missing or exhausted.
+  hunter_domain_search:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    # A real account check after a live test showed BOTH pools increased
+    # from one Domain Search call, even though this pipeline never calls a
+    # standalone verifier endpoint - Domain Search's bundled inline
+    # verification apparently still meters against "verifications" too.
+    # This is an observed fact, not an invented per-call formula - see
+    # leadgen/common/quota_policy.py, which only checks "some quota
+    # remains in every declared pool", never an exact cost per call.
+    quota_pools: [searches, verifications]
+    quota_account: hunter   # shared account/pool state with every other hunter_* provider below
+    notes: "Consumes Hunter's limited free-plan search quota (not money) AND, per a real observed account check, the separate verifications quota pool too. Approved for real pipeline use 2026-09-01. Still requires a fresh-enough persisted quota observation (leadgen/sourcing/providers.py refresh_hunter_quota_pools) - no observation, or an exhausted one, means the quota gate blocks with quota_unknown/quota_insufficient regardless of this approval."
+
+  # leadgen/sourcing/providers.py HunterEmailFinderProvider - SECONDARY/
+  # fallback only, used when a name+domain is already known but no email
+  # (e.g. from the free website-team-page scraper). Same quota semantics
+  # as hunter_domain_search. Manually verified with a real single call
+  # (a deliberate null-result test) in a prior session. APPROVED for real
+  # pipeline use (2026-09-01) — SECONDARY/fallback only; the pipeline
+  # (leadgen/sourcing/email_discovery.py find_email_for_contact) never
+  # calls this when Domain Search already supplied a usable email.
+  hunter_email_finder:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    # Same empirical basis as hunter_domain_search above - Email Finder
+    # also bundles inline verification per Hunter's own docs, so it is
+    # conservatively assumed to touch both pools too until/unless a real
+    # account check specifically isolates its own consumption.
+    quota_pools: [searches, verifications]
+    quota_account: hunter
+    notes: "Consumes Hunter's limited free-plan search quota (not money) and, conservatively, the verifications pool too (see hunter_domain_search's note - not yet independently confirmed for this specific endpoint). Secondary/fallback only - never called when an email is already known. Approved for real pipeline use 2026-09-01."
+
+  # leadgen/sourcing/providers.py refresh_hunter_quota_pools - the ONLY
+  # function that calls Hunter's real GET /account. Free/zero-credit per
+  # Hunter's docs. Declares no quota_pools of its own (checking quota
+  # never itself consumes quota) - gated by cost_policy like every other
+  # call, but never automatically invoked by the pipeline (CLAUDE.md §31:
+  # "do not poll unnecessarily") - a human/script decides when to refresh.
+  hunter_account:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []
+    notes: "GET /account - free, used only for a deliberate quota-pool refresh before/around using hunter_domain_search/hunter_email_finder. Approved for real (deliberate, non-automatic) use 2026-09-01."
+
+  # leadgen/verification/hunter_email_verifier.py HunterEmailVerifierProvider
+  # - Hunter's own standalone GET /email-verifier, candidate FALLBACK for
+  # leads whose Hunter Domain Search/Email Finder inline result isn't
+  # `valid`. Uses the SAME primary HUNTER_API_KEY as every other Hunter
+  # call in this project - there is no Hunter backup account anywhere.
+  # Confirmed working via one real call 2026-09-06 (see Docs/verification/
+  # verification_architecture_review.md addendum) - draws from the same
+  # "verifications" quota pool hunter_domain_search/hunter_email_finder
+  # already share (quota_account: hunter below), never a separate/hidden
+  # pool. ACTIVATED 2026-09-11 - a deliberate, explicit human decision
+  # (this task's own instruction: "activate them for the controlled
+  # supported workflow if they are already implemented, configured, and
+  # allowed" - already implemented, already real-call-confirmed working,
+  # already uses only the existing primary account/credential).
+  hunter_email_verifier:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: [searches, verifications]   # same empirical basis as hunter_domain_search/hunter_email_finder above
+    quota_account: hunter   # shared account/pool state with every other hunter_* provider - never a separate backup account
+    notes: "Hunter standalone Email Verifier (GET /email-verifier) - confirmed working via one real call 2026-09-06. ACTIVATED 2026-09-11 for the controlled supported workflow."
+
+  # leadgen/verification/abstract_api_verify.py AbstractApiVerificationProvider
+  # - candidate FALLBACK email verifier for leads whose Hunter inline result
+  # is not `valid` (found during the 2026-09-04 LA smoke test's "no fallback
+  # configured" bottleneck; see Docs/verification/verification_architecture_
+  # review.md for the full audit). Targets Abstract's "Email Reputation"
+  # product (emailreputation.abstractapi.com) - confirmed via Abstract's own
+  # official docs (2026-09-05/07) to be a genuinely PERMANENT free tier: 100
+  # requests/month, no credit card required, not a time-limited trial - see
+  # that module's header comment for the exact sources and the 2026-09-07
+  # correction note (an initial real call against their older "Email
+  # Validation" product returned HTTP 401 - that product is not what this
+  # account is provisioned with). A second real call against the corrected
+  # Email Reputation endpoint (2026-09-07) succeeded - see that module's
+  # docstring and the conversation's task report for the observed result.
+  # ACTIVATED 2026-09-11 - a deliberate, explicit human decision (this
+  # task's own instruction to activate already-implemented, already-
+  # confirmed, already-permitted fallback verifiers). cost_tier stays free,
+  # paid_usage_authorized stays false - no paid usage is authorized by this
+  # entry existing; Abstract's real 100/month free allowance is unaffected.
+  abstract_api_email_verification:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # no documented zero-cost way to check remaining quota - see module docstring
+    notes: "Abstract API Email Reputation (emailreputation.abstractapi.com) - candidate fallback verifier, confirmed permanently free/no-card via official docs 2026-09-05/07, and confirmed working via one real call 2026-09-07. ACTIVATED 2026-09-11 for the controlled supported workflow."
+
+  # leadgen/verification/mailveri_verify.py MailVeriVerificationProvider -
+  # candidate FOURTH-step fallback email verifier, using MAILVERI_API_KEY
+  # (this is now also the real .env's exact variable name, corrected
+  # 2026-09-11 from an earlier Mailveri_API_KEY spelling - still checked
+  # defensively as a fallback, see scripts/run_pipeline.py). Public docs
+  # describe 1,000 free credits on signup, no credit card required - a
+  # permanent free tier on its own terms, same reasoning already applied to
+  # Abstract.
+  # REAL CONFIRMATION CALL RESULTS (2026-09-09, 2026-09-10 with a newly
+  # issued key, 2026-09-11 with the corrected env var name, and a 4th
+  # direct-curl re-check of the exact literal format - endpoint as a bare
+  # URL, key ONLY in an Authorization: Bearer header): the documented
+  # endpoint (api.mailveri.com/v1/verify) returned a real HTTP 404 ALL FOUR
+  # times - CONFIRMED NON-FUNCTIONAL as documented, and confirmed NOT an
+  # authentication/account/env-var-naming/request-format issue (a 404, not
+  # 401/403, across two different key values, one deliberate variable-name
+  # correction, and one literal-format re-check points at a wrong/
+  # nonexistent endpoint route - the 4th attempt's plain-text body, "API
+  # 404: Not Found", reads as a generic gateway "no route registered"
+  # message). See leadgen/verification/mailveri_verify.py's header comment
+  # and scripts/run_real_mailveri_verify_test_2026090{9,10,11}.py for the
+  # full evidence. MUST NOT be enabled until a human obtains the correct
+  # endpoint from the real MailVeri account dashboard and a fresh, separate
+  # confirmation call succeeds.
+  mailveri_email_verification:
+    enabled: false
+    approved: false
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # no documented zero-cost way to check remaining credits before a call - see module docstring
+    notes: "MailVeri email verification - candidate fourth-step fallback verifier. REAL CALLS 2026-09-09, 2026-09-10, 2026-09-11 (x2), and 2026-09-16 (five attempts total, two key values, one env-var-name correction, one direct-curl format re-check) all confirmed the documented endpoint (api.mailveri.com/v1/verify) returns HTTP 404 - non-functional as documented, not an auth/naming issue. NOT enabled for production use - requires a corrected endpoint (from the real account dashboard) and a fresh real confirmation test before this can ever be flipped to enabled: true."
+
+  # leadgen/verification/emailawesome_verify.py EmailAwesomeVerificationProvider
+  # - FALLBACK email verifier, chain step AFTER Abstract (this task's
+  # request: "use it for pipeline's verification fallback when hunter and
+  # abstract are exhausted"). Chain:
+  #   Hunter inline -> Hunter standalone -> Abstract -> EmailAwesome -> local
+  #
+  # CONFIRMED against REAL calls 2026-09-10 (see
+  # scripts/run_real_emailawesome_verify_test_20260910.py and
+  # leadgen/verification/emailawesome_verify.py's header for the full
+  # contract). Async submit-then-poll:
+  #   POST https://api.emailawesome.com/api/validations/email_validation
+  #        {"email": "<addr>"}  x-api-key header  -> 201 {id, status:
+  #        PENDING_BILLING, email_address_status: PENDING}
+  #   GET  .../email_validation/<id>  -> 200, when status=COMPLETE the
+  #        verdict is `email_address_status` (observed: VALID / INVALID /
+  #        UNKNOWN / CATCH_ALL; ONLY VALID -> our `verified`).
+  # "PENDING_BILLING" is not an error - it self-resolves to COMPLETE on the
+  # free tier (1,000 verifications, no card, active - confirmed). The first
+  # probes 403'd only because they used the WRONG path (/v1/validate); the
+  # real path works from both the agent environment and the client machine.
+  #
+  # cost_tier stays free / paid_usage_authorized stays false: real
+  # exhaustion of the 1,000-credit allowance is handled by the adapter's
+  # status classification (402/429 or a BILLING_BLOCKED job status ->
+  # quota_exhausted, never -> verified), not pre-empted (no documented
+  # zero-cost remaining-credits check).
+  # ENABLED 2026-09-10 - a deliberate human decision (the client supplied
+  # the key and the working curl and asked for this wiring).
+  emailawesome_email_verification:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # no documented zero-cost way to check remaining credits before a call - see module docstring
+    notes: "EmailAwesome email verification (POST api.emailawesome.com/api/validations/email_validation then poll GET .../<id>) - fallback verifier, chain step after Abstract. CONFIRMED working via real calls 2026-09-10 (VALID/INVALID/UNKNOWN/CATCH_ALL verdicts observed; only VALID -> verified). Free tier 1,000 verifications, no card, active. ENABLED 2026-09-10 by explicit client decision (key + working curl supplied)."
+
+  # leadgen/verification/bounceverify_verify.py BounceVerifyProvider -
+  # 2026-10-12 TEMPORARY primary verification step (config/pipeline.yaml
+  # verification_mode: "bounceverify_first"), tried BEFORE Hunter/Abstract/
+  # EmailAwesome while those providers' quotas are unavailable. Apify
+  # Actor bounceverify/bounceverify-email-verifier ("Bulk Email Verifier &
+  # Validator - BounceVerify"), invoked through the existing Apify
+  # integration (leadgen/sourcing/apify_client.py ApifyClient, via the
+  # existing ApifyRunner abstraction) - NOT the pipelinelabs sourcing
+  # Actor, a completely separate Actor/account usage.
+  #
+  # COST: CONFIRMED via Apify's own public, free, read-only actor metadata
+  # 2026-10-12 (no paid Actor run made to obtain this) - PAY_PER_EVENT,
+  # $0.00089 per email verified on the free Apify plan (cheaper on higher
+  # Apify Store subscription tiers), no subscription, no free trial
+  # documented. This is NOT a finite tracked free allowance like the
+  # pipelinelabs sourcing Actor's free_budget tier - every successful
+  # verification is real, billed usage from the first call. cost_tier is
+  # therefore "paid", not "free"/"free_budget".
+  #
+  # paid_usage_authorized stays false until a human deliberately sets it
+  # true, having reviewed the real per-email cost above - CLAUDE.md §12B:
+  # no pipeline code path may ever set this itself, under any condition.
+  # While false, evaluate_provider() refuses every call
+  # ("paid_not_authorized") and the chain behaves exactly as if
+  # bounceverify_provider were never supplied (silently skipped, straight
+  # to local) - safe by construction even with verification_mode already
+  # switched to "bounceverify_first".
+  bounceverify_email_verification:
+    enabled: true
+    approved: true
+    cost_tier: paid
+    paid_usage_authorized: true   # 2026-10-12 client decision (value unchanged). Since 2026-10-17 this authorizes BounceVerify ONLY as the LAST-RESORT step of verification_mode: provider_chain - tried only when EmailAwesome and every other configured verifier are genuinely exhausted/unauthorized for that email (leadgen/verification/chained_verification.py). Set false to forbid it entirely.
+    quota_pools: []   # PAY_PER_EVENT, not a finite tracked allowance - no quota pool to check
+    notes: "BounceVerify (bounceverify/bounceverify-email-verifier Apify Actor) - ACTIVATED 2026-10-12 as the primary verification_mode=bounceverify_first step while Hunter/Abstract/EmailAwesome quotas are unavailable. PAID: $0.00089/email verified (confirmed via Apify's public actor metadata). Per-call cap: max_total_charge_usd 0.01 (config/apify_actors.yaml), enforced server-side by Apify itself, not merely a local estimate."
+
+  # leadgen/verification/chained_verification.py ChainedVerificationProvider
+  # - a single top-level on/off switch for whether the verification
+  # FALLBACK CHAIN (Hunter standalone -> Abstract -> MailVeri -> local
+  # conservative checks) may be attempted at all. This provider itself
+  # makes NO real call of its own - the three real providers it composes
+  # (hunter_email_verifier / abstract_api_email_verification /
+  # mailveri_email_verification above) are each independently gated under
+  # their OWN real name/quota when the chain actually runs; this entry can
+  # never bypass any of them. The terminal local-conservative-check step
+  # makes no external call at all (see leadgen/verification/
+  # local_fallback_verify.py) and is therefore not gated here - it never
+  # returns a verified result regardless. Ships disabled, same as its
+  # composed real components - a deliberate, separate human decision,
+  # unrelated to whether this entry itself is ever flipped.
+  # ACTIVATED 2026-09-11, alongside hunter_email_verifier and
+  # abstract_api_email_verification above - mailveri_email_verification
+  # stays enabled: false (confirmed non-functional 3x); the chain simply
+  # skips that step (mailveri_provider=None) until it is separately fixed
+  # and confirmed.
+  verification_fallback_chain:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # makes no real call itself; the composed providers are gated independently
+    notes: "Top-level gate for the Hunter-standalone -> Abstract -> MailVeri -> local-checks verification fallback chain. ACTIVATED 2026-09-11 (Hunter standalone + Abstract legs); MailVeri leg remains skipped (mailveri_email_verification stays disabled) until its endpoint issue is resolved."
+
+  # leadgen/sourcing/scraping.py's WebsiteTeamPageProvider - a genuinely
+  # free/local method (fetches the target company's own public pages, no
+  # third-party API, no credits of any kind). Gated the same as every
+  # other provider for audit-trail consistency, not because it could ever
+  # be paid.
+  # 2026-09-08 "USA-wide campaign-demand-driven sourcing" task, item 4: a
+  # real, one-time confirmation call was made against 3 real, well-known,
+  # definitely-live company websites (stripe.com, basecamp.com,
+  # zapier.com) - robots.txt was correctly respected, real HTTPS requests
+  # succeeded (status AVAILABLE, no crash), but ZERO candidates were
+  # returned from any of them: none publish schema.org Person JSON-LD on
+  # this adapter's checked paths (/about, /team, /leadership, etc). This
+  # is real, empirical evidence (not assumption) that even sophisticated
+  # company sites generally do not publish this specific structured-data
+  # format in practice - stays disabled; Apify contact discovery already
+  # provides a CONFIRMED-working zero-cost fallback for the same gap
+  # (finds name+title+email in one call, vs this adapter's name-only, no-
+  # email-ever result even in the best case). Enabling this remains a
+  # deliberate, separate human decision if a future real target company's
+  # site is confirmed to actually publish this data.
+  # 2026-10-27 homepage evidence (leadgen/verification/homepage_evidence.py):
+  # one robots.txt-respecting GET of a company's own homepage, reading only
+  # its title / meta description / og:description / schema.org @type. Free
+  # (no API, no credits). TWO separate entries so the evaluation can never
+  # switch on live use:
+  #   * live qualification - DISABLED. Nothing in the router, outreach or
+  #     export path uses homepage evidence; enabling this entry alone would
+  #     change nothing until a reviewed code change wires it in.
+  #   * offline evaluation - the client-requested 2026-10-27 evaluation of
+  #     existing records only (scripts/run_homepage_evaluation.py); it never
+  #     changes any lead, assignment, export or sheet.
+  homepage_evidence_live_qualification:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    notes: "Homepage evidence as a LIVE qualification gate (leadgen/verification/business_evidence.py). ENABLED 2026-10-30 by explicit client direction: qualify keyword-sourced leads on evidence from the company's own website, not on a name match. Free: one robots.txt + one homepage GET per domain, cached 90 days (transient failures never reused)."
+  homepage_evidence_offline_evaluation:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    notes: "Client-requested 2026-10-27: offline evaluation of existing records only (36 questionable exports + a labelled good-fit sample). Reads public homepages; changes no lead, export or sheet. Set enabled: false to stop."
+  # leadgen/sourcing/website_inbox_source.py - 2026-11-07 client decision
+  # ("go ahead with option 3"): for camp-05..08 only, read an already-vetted
+  # company's own public pages (robots.txt respected, ~1 request/sec) for ONE
+  # business inbox at its own domain. No API, no credits. Every address still
+  # needs an external "deliverable" verdict (§12A, unchanged) before export.
+  # Set enabled: false to stop it.
+  website_inbox_scraper:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []
+    notes: "Free: a vetted company's own public pages, one business inbox at its own domain (camp-05..08). Client-approved 2026-11-07."
+
+  website_team_page_scraper:
+    enabled: false
+    approved: false
+    cost_tier: free
+    paid_usage_authorized: false
+    notes: "Local scraping of a company's own public pages for schema.org Person structured data. No external API, no credits. REAL CONFIRMATION CALL 2026-09-08: technically working (robots.txt respected, real HTTP succeeded) against stripe.com/basecamp.com/zapier.com, but 0/3 real sites published schema.org Person JSON-LD on any checked path - real evidence of near-zero practical yield even against sophisticated company sites, not merely 'unconfirmed'. Stays disabled; Apify contact discovery is the confirmed-working zero-cost fallback for this same gap."
+
+  # leadgen/sourcing/osm_company_discovery.py OsmOverpassCompanyDiscoveryProvider
+  # - candidate company-discovery FALLBACK (2026-09-11 "pipeline must NOT
+  # depend on Hunter for company discovery" requirement), used ONLY when
+  # Hunter has no confirmed taxonomy mapping for a canonical industry, or is
+  # itself unavailable/exhausted/returns zero usable results for one it does
+  # map. Genuinely free/no-API-key/no-credit-card (confirmed via OSM's own
+  # public API usage policy - operations.osmfoundation.org/policies/api/) -
+  # rejected Yelp Fusion (free tier discontinued) and Google Places (requires
+  # billing enabled even for its free allowance) on exactly this project's
+  # existing $0/no-card standard. See config/osm_industry_mapping.yaml's
+  # header comment for the full research trail AND the IMPORTANT business-fit
+  # caveat (OSM shop=* data is local RETAIL storefronts, not necessarily the
+  # manufacturer/wholesaler that buys packaging) that makes enabling this a
+  # deliberate, separate human decision, not a pure technical one.
+  # REAL CONFIRMATION CALL #1 (2026-09-12): HTTP 406 ("Not Acceptable") -
+  # non-functional as then implemented (missing User-Agent header - Overpass
+  # rejects requests carrying `requests`' generic default one). FIXED
+  # 2026-09-13 (RequestsOverpassTransport now sends a descriptive, static
+  # User-Agent). REAL CONFIRMATION CALL #2 (2026-09-13, after the fix): HTTP
+  # 200 - technically working. 10 raw elements, 5 usable companies parsed
+  # correctly.
+  # B2B SUITABILITY FINDING (from that same real data): UNSUITABLE for this
+  # project's ICP (packaging-buying manufacturers/brands/wholesalers) - the
+  # 5 real companies returned ("Vaper Venue", "Skye's The Limit Vapor Shop",
+  # "Chill N Vape Lounge", "Dab Nation", "1321 Venice - Elevated Smoking
+  # Essentials") are all local, consumer-facing RETAIL vape/smoke shops, not
+  # manufacturers. The industry tag mapping is technically correct; the
+  # business-model fit is not. See leadgen/sourcing/osm_company_discovery.py's
+  # header comment and Docs/sourcing/hunter_industry_mapping_audit.md's
+  # 2026-09-13 addendum for the full evidence.
+  # 2026-09-07 DECISION UPDATE - EXPLICIT HUMAN AUTHORIZATION RECEIVED:
+  # "I am explicitly authorizing you to activate the existing OSM candle
+  # source path... Enable OSM only for legitimate candle/home-fragrance
+  # company discovery." This flips enabled/approved to true for the
+  # PROVIDER as a whole (this file's gate is per-provider, not per-
+  # industry) - but real usage is further, deliberately scoped at the
+  # wiring layer (scripts/run_location_sourcing_cycle.py's _build_
+  # location_source_adapter_factory filters config/osm_industry_mapping.yaml
+  # down to only the authorized canonical industries before it ever
+  # reaches the planning layer).
+  #
+  # 2026-09-08 DECISION UPDATE (later, same-day follow-up) - EXTENDED
+  # EXPLICIT HUMAN AUTHORIZATION: "you can enable and use OSM specifically
+  # for candles and vape/E cigarette industries" - given AFTER being told
+  # OSM's own real 2026-09-13 confirmation for shop=e-cigarette returned
+  # 5-for-5 consumer retail storefronts, not packaging-buying
+  # manufacturers. That finding is NOT reversed by this - it is a real,
+  # known tradeoff the human explicitly accepted for this one additional
+  # industry. "Candles & Home Fragrance" and "Vape & E-Cigarette" are now
+  # BOTH wiring-layer-authorized; Pet Products/Toys & Games/Stationery/
+  # Cannabis / Pre-Roll remain unauthorized, exactly as before. Every
+  # normal downstream gate (title-tier scoring, minimum_score, exclusions,
+  # email verification hard gate §12A, suppression §13) remains completely
+  # unmodified - an OSM industry-tag match alone was never, and is still
+  # not, sufficient campaign qualification; real consumer vape shops are
+  # expected to mostly fail the title-tier gate (no discoverable
+  # Procurement/Purchasing/Buyer/Owner contact), which is the
+  # qualification bar working as designed.
+  osm_overpass_company_discovery:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # Overpass has no documented account-level quota (rate-limited, not credit-metered) - see module docstring
+    notes: "OpenStreetMap Overpass API company-discovery fallback. REAL CALL 2026-09-12 found HTTP 406 (missing User-Agent); fixed 2026-09-13; REAL CALL #2 2026-09-13 confirmed HTTP 200, technically working (5 usable companies parsed from 10 raw elements). B2B SUITABILITY: UNSUITABLE for this project's ICP as a general company-discovery source - the 5 real companies returned for shop=e-cigarette were all local retail vape/smoke shops, not packaging-buying manufacturers. ENABLED 2026-09-07 by explicit human authorization for 'Candles & Home Fragrance' (camp-07's only industry, which had no other confirmed source at all); EXTENDED 2026-09-08 to also cover 'Vape & E-Cigarette' by explicit human authorization given with full knowledge of the retail-vs-manufacturer finding above. Every other OSM-mapped industry stays effectively inactive despite this provider-level enable, because the mapping passed to the planning layer for them is filtered out before this gate is ever reached (see scripts/run_location_sourcing_cycle.py's _OSM_AUTHORIZED_INDUSTRIES)."
+
+  # leadgen/sourcing/la_open_data_company_discovery.py
+  # LaOpenDataCompanyDiscoveryProvider - the City of Los Angeles Office of
+  # Finance's public "Listing of Active Businesses" open dataset
+  # (data.lacity.org, Socrata SODA API). Genuinely free: no API key, no
+  # login, no client credentials of any kind (confirmed via the dataset's
+  # own public metadata endpoint). Supplies company IDENTITY only - name,
+  # address, NAICS-based industry evidence, a stable source-record
+  # identifier - never a domain (this dataset's schema has no
+  # website/domain/email/phone field at all). A company from this source
+  # cannot reach contact discovery/verification/export until a domain is
+  # resolved (see leadgen/sourcing/company_discovery.py
+  # DomainResolutionProvider) - no real resolver exists yet, so today this
+  # source contributes company-discovery DIVERSITY (a real, working,
+  # non-Hunter identity source) but zero additional exportable leads on its
+  # own. See config/la_naics_industry_mapping.yaml for exactly which 2
+  # canonical industries (Toys & Games, Stationery) have a specific,
+  # non-catch-all NAICS mapping.
+  la_open_data_company_discovery:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # Socrata's public SODA API has no documented account-level quota for anonymous requests (rate-limited, not credit-metered) - see module docstring
+    notes: "LA Office of Finance open-data business registry company-discovery fallback. REAL CALL 2026-09-16 (see scripts/run_real_la_open_data_company_discovery_test_20260916.py) confirmed HTTP 200 and real, usable company identity records. ACTIVATED 2026-09-20 (client's explicit direction: activate as part of the Hunter -> Apify -> Overture -> LA Open Data configured source priority) - a company from this source still cannot reach contact discovery until a domain-resolution mechanism exists (none does today), so it is safely skipped rather than guessed (leadgen/sourcing/hunter_source_adapter.py's existing domain_resolution_provider=None default behavior, unchanged)."
+
+  # leadgen/sourcing/overture_places_company_discovery.py
+  # OverturePlacesCompanyDiscoveryProvider - Overture Maps Foundation's
+  # public Places dataset (registry.opendata.aws/overture/), read anonymously
+  # from its public S3 bucket - no API key, no login, no AWS account, no
+  # client credentials of any kind (confirmed via a real anonymous read this
+  # session). Unlike the LA open-data source, a record MAY carry a real
+  # website/domain, so a company from this source can potentially reach
+  # contact discovery immediately. See config/overture_industry_mapping.yaml
+  # for exactly which 4 canonical industries have a confirmed category, and
+  # config/overture_geography_bbox.yaml for the real bbox this source needs
+  # per location.
+  overture_places_company_discovery:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # anonymous S3 reads have no documented account-level quota (rate-limited, not credit-metered) - see module docstring
+    notes: "Overture Maps Places company-discovery fallback. REAL CALL 2026-09-17 (see scripts/run_real_overture_places_company_discovery_test_20260917.py) confirmed a real, bounded, category-filtered read succeeded and returned genuine B2B-relevant results mixed with consumer-facing noise - PARTIALLY SUITABLE per this task's own classification, not clearly suitable or unsuitable. ACTIVATED 2026-09-20 (client's explicit direction: activate as part of the Hunter -> Apify -> Overture -> LA Open Data configured source priority) - the 'partially suitable' caveat is unchanged and remains a known, accepted quality tradeoff, not a technical blocker."
+
+  # leadgen/sourcing/company_discovery_fallback.py FallbackCompanyDiscoveryProvider
+  # - a single top-level on/off switch for whether the company-discovery
+  # FALLBACK CHAIN (Hunter -> OSM -> LA open data) may be attempted at all.
+  # This provider itself makes NO real call of its own - each source it
+  # composes (hunter_discover, osm_overpass_company_discovery,
+  # la_open_data_company_discovery, all above) is independently gated under
+  # its OWN real name/quota when the chain actually runs; this entry can
+  # never bypass any of them. Ships disabled - every non-Hunter source it
+  # would add is itself unconfirmed/disabled, so there is nothing for this
+  # chain to add over calling Hunter directly today.
+  company_discovery_fallback_chain:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # makes no real call itself; the composed sources are gated independently
+    notes: "Top-level gate for the Hunter -> Apify -> Overture -> LA-open-data company-discovery fallback chain (OSM remains implemented but excluded from the active priority list - see config/company_discovery_sources.yaml) (leadgen/sourcing/hunter_location_source.py plan_fallback_aware_sourcing_for_location()). ACTIVATED 2026-09-19 - a real controlled pipeline test that day discovered this gate had been left disabled even after Hunter itself (and every individual fallback source) was activated, silently blocking ALL company discovery through this path (0 companies discovered, no loud error - only a blocked_by_cost_policy record). Fixed as part of that same test: Hunter itself remains cost_tier: free and fully approved; this gate only wraps the composite, it grants no new provider access on its own (Apify/Overture/OSM/LA-open-data each remain independently gated under their own real names, unaffected by this change)."
+
+  # leadgen/sourcing/minelead_email_finder.py MineleadEmailFinderProvider -
+  # SECONDARY/fallback email-finding, tried after Hunter Email Finder (see
+  # leadgen/sourcing/chained_email_finder.py ChainedEmailFinderProvider).
+  # cost_tier: free because Minelead's own documented model does not charge
+  # money for this (no billing method could ever be charged on the current
+  # plan) - but, like Hunter, it draws down a limited credit quota ("leads"
+  # remaining, per Minelead's own /account endpoint). ACTIVATED 2026-09-18
+  # after a real, controlled /find call confirmed the documented contract
+  # (see scripts/run_real_minelead_email_finder_test_20260918.py) - a
+  # deliberate human decision, this task's own instruction to complete
+  # production wiring for an already-researched, already-implemented
+  # provider.
+  minelead_email_finder:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []   # Minelead's real quota model is a simple remaining-credit count ("leads"), not multiple named pools like Hunter - no existing quota_policy.py pool concept cleanly fits; not wired to automatic quota tracking, same conservative default as Hunter Discover before its own pools were added
+    notes: "Minelead Email Finder (GET /v1/find/) - SECONDARY/fallback only, never called when Hunter Email Finder (or any earlier step) already found a usable email. REAL CALL 2026-09-18 confirmed the documented request/response contract works. Never sets a verification status itself - the returned email flows through the existing, unmodified verification chain. Activated 2026-09-18 for the controlled supported workflow."
+
+  # leadgen/sourcing/chained_email_finder.py ChainedEmailFinderProvider -
+  # top-level gate for whether the Hunter -> Minelead email-finding fallback
+  # chain may be attempted at all. Makes no real call of its own - each
+  # composed source (hunter_email_finder, minelead_email_finder) is
+  # independently gated under its OWN real name/quota. ACTIVATED 2026-09-18
+  # alongside minelead_email_finder - see that entry's note.
+  email_finder_fallback_chain:
+    enabled: true
+    approved: true
+    cost_tier: free
+    paid_usage_authorized: false
+    quota_pools: []
+    notes: "Top-level gate for the Hunter Email Finder -> Minelead Email Finder fallback chain. Activated 2026-09-18 alongside minelead_email_finder."
+
+  # leadgen/sourcing/apify_company_discovery.py ApifyCompanyDiscoveryProvider
+  # - generic, Actor-agnostic.
+  #
+  # 2026-09-20 "Apify free usage must work automatically in production"
+  # CHANGE: cost_tier is now "free_budget", not "paid". Apify remains
+  # fundamentally a paid service (every real Actor run consumes the
+  # account's credit balance), but this project's account currently has a
+  # real, finite, TRACKED free monthly allowance ($10/month, confirmed via
+  # the real, free, read-only account-limits check - leadgen/sourcing/
+  # apify_client.py refresh_apify_budget_pool()). "free_budget" means:
+  # automatic consumption of THAT tracked allowance is authorized; PAID/
+  # OVERAGE usage remains permanently, structurally prohibited -
+  # paid_usage_authorized stays false and MUST stay false for this tier
+  # (leadgen/common/cost_policy.py's evaluate_provider() refuses the
+  # combination at call time; leadgen/campaigns/validate.py's
+  # validate_cost_policy() refuses it again, louder, at startup). This is a
+  # deliberate, narrow extension of CLAUDE.md §12B's model, not a
+  # weakening of it: a call is still only ever made when (1) enabled, (2)
+  # approved, (3) cost_tier is free_budget (never plain "paid"), (4) the
+  # quota-pool check below proves ENOUGH of the tracked allowance remains
+  # for THIS call's specific bounded cost (leadgen/sourcing/
+  # apify_company_discovery.py's required_quota_units, checked by
+  # leadgen/sourcing/company_discovery_fallback.py against quota_pools
+  # below), and (5) paid_usage_authorized is confirmed false. Any one of
+  # these failing blocks the call and falls through to the next
+  # configured source (Overture -> LA open data) - never an exception,
+  # never a stalled run.
+  #
+  # 2026-09-19: pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo
+  # CONFIRMED working via real controlled calls (see config/
+  # apify_actors.yaml) - the client's explicit direction is to make this
+  # the ACTIVE configured fallback. quota_pools tracks the real
+  # account-wide monthly budget as an application-level guard on top of the
+  # existing per-call maxTotalChargeUsd server-side cap - refreshed via
+  # refresh_apify_budget_pool(), which a real entrypoint calls automatically
+  # at the start of a run that wires Apify in (a free, read-only check,
+  # unlike Hunter's own deliberately-manual refresh_hunter_quota_pools -
+  # this one is safe to run every time because it can never itself cost
+  # anything or authorize anything).
+  apify_company_discovery:
+    enabled: true
+    approved: true
+    cost_tier: free_budget
+    paid_usage_authorized: false
+    quota_pools: ["monthly_usage_usd_x100"]
+    quota_account: apify
+    notes: "Apify company-discovery fallback - pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo (see config/apify_actors.yaml). REAL CALLS 2026-09-18/19 confirmed the integration works end to end and returned real, usable company data (name/domain/industry/geography) once the correct companyDomain field name was found. cost_tier: free_budget (2026-09-20) - automatic consumption of the tracked, real, finite Apify free monthly allowance is authorized; paid_usage_authorized stays permanently false - paid/overage usage remains structurally prohibited regardless of automation."
+
+  # leadgen/sourcing/apify_contact_discovery.py ApifyContactDiscoveryProvider
+  # - generic, Actor-agnostic. Same cost_tier: free_budget reasoning as
+  # apify_company_discovery above (2026-09-20).
+  # 2026-09-19: same Actor as apify_company_discovery, confirmed to ALSO
+  # return firstName/lastName/title/email/phone together - unlike the
+  # earlier-researched website-email-scraper Actors, this one CAN supply a
+  # real, attributable job title, so a result from it is not structurally
+  # blocked from the mandatory title gate.
+  apify_contact_discovery:
+    enabled: true
+    approved: true
+    cost_tier: free_budget
+    paid_usage_authorized: false
+    quota_pools: ["monthly_usage_usd_x100"]
+    quota_account: apify
+    notes: "Apify contact/email-discovery fallback - pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo (see config/apify_actors.yaml). REAL CALL 2026-09-19 confirmed real firstName/lastName/title/email/phone/linkedinUrl data, including a genuinely ICP-relevant lead (a real Toy Design and Product Development role). emailStatus values (deliverable/pattern_match) are NEVER mapped to this project's VERIFIED state - every email still passes through the unmodified verification chain. cost_tier: free_budget (2026-09-20) - automatic consumption of the tracked Apify free allowance is authorized; paid_usage_authorized stays permanently false."
+
+  # leadgen/sourcing/apify_domain_resolution.py ApifyDomainResolutionProvider
+  # - 2026-09-07 "resolve the manual replenishment run's real blockers"
+  # task, item 3. NOT a new provider account/API - the SAME Apify actor,
+  # SAME account, SAME real tracked free_budget pool as apify_company_
+  # discovery/apify_contact_discovery above, just a distinct provider_name
+  # so this specific real usage stays independently visible/auditable
+  # rather than silently pooled under one of the other two. Fixes a real,
+  # confirmed blocker: Overture Places returns a business NAME with no
+  # domain for most small LA businesses (5 real Vape & E-Cigarette
+  # companies found 2026-09-07, all correctly skipped as no_domain_
+  # available rather than guessed) - this asks the same already-approved
+  # Actor a company-name-scoped query and uses a domain ONLY when the
+  # Actor's own real, name-filtered response actually supplies one. Same
+  # quota_account so it draws from the SAME real $10/month allowance, never
+  # an additional/separate budget.
+  apify_domain_resolution:
+    enabled: true
+    approved: true
+    cost_tier: free_budget
+    paid_usage_authorized: false
+    quota_pools: ["monthly_usage_usd_x100"]
+    quota_account: apify
+    notes: "Apify domain-resolution fallback (2026-09-07) - reuses the SAME confirmed-working pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo actor and account as apify_company_discovery/apify_contact_discovery (config/apify_actors.yaml's company_discovery_actors.pipelinelabs_leads_finder field_map, unchanged), scoped to a single company-name-filtered lookup (max_items=1) so a company discovered with no domain (e.g. from Overture Places) can be resolved from real evidence before being skipped. Never guesses a domain. cost_tier: free_budget - shares the SAME tracked Apify free monthly allowance (quota_account: apify) as the other two Apify entries, not a separate budget; paid_usage_authorized stays permanently false."
+
+  # leadgen/sourcing/leadsfinder_keyword_source.py KeywordLeadsFinderSource
+  # (2026-09-11) - the KEYWORD leads-finder sourcing method the client used
+  # manually for soap (camp-08) and e-liquid (camp-05), now wired into the
+  # daily 08:00 deficit cycle for the 4 specialist campaigns (05/06/07/08)
+  # via scripts/run_location_sourcing_cycle.py's _run_keyword_leads_finder_
+  # pass(). SAME real pipelinelabs/leads-finder Actor + SAME Apify account +
+  # SAME tracked free_budget pool (quota_account: apify) as the three
+  # apify_* entries above - a distinct provider_name only so this specific
+  # usage stays independently visible/auditable rather than pooled under
+  # apify_contact_discovery. cost_tier: free_budget - automatic consumption
+  # of the tracked, finite Apify free monthly allowance is authorized;
+  # paid_usage_authorized stays permanently false and MUST stay false for
+  # this tier (leadgen/common/cost_policy.py refuses the combination).
+  # The caller ALSO gates each call on the tracked budget pool
+  # (leadgen/common/quota_policy.py) and passes a small, deficit-sized
+  # max_items, and pages forward via a persisted per-campaign offset
+  # (leadsfinder_keyword_progress table) so no lead - and no Apify spend -
+  # is ever repeated day to day.
+  apify_keyword_leads_finder:
+    enabled: true
+    approved: true
+    cost_tier: free_budget
+    paid_usage_authorized: false
+    quota_pools: ["monthly_usage_usd_x100"]
+    quota_account: apify
+    notes: "Apify KEYWORD leads-finder source - the client's manual soap/e-liquid method wired into the daily deficit cycle for camp-05/06/07/08 (config/campaigns.yaml leadsfinder_keywords). Same pipelinelabs/leads-finder Actor + same account + same tracked free_budget pool as the other apify_* entries; distinct name for auditability. Every returned email still passes the project's own verification chain (Actor 'verified' is Apollo/Lusha/ZoomInfo's, not this project's - CLAUDE.md 12A). ENABLED 2026-09-11 by explicit client direction to run this method daily for all campaigns."
+
+  # 2026-10-17 "cost-conscious $19/month paid Apify account" requirement -
+  # the SAME pipelinelabs/leads-finder Actor and BounceVerify Actor, used
+  # through a THIRD, genuinely PAID Apify account (APIFY_API_TOKEN_3 -
+  # leadgen/sourcing/apify_client.py select_apify_account()), reached only
+  # once BOTH accounts 1 and 2 are confirmed exhausted. Unlike those two
+  # (cost_tier: free_budget - a tracked FREE allowance), this account has
+  # no free allowance at all - every real call genuinely costs money - so
+  # cost_tier is "paid" here, exactly like bounceverify_email_verification
+  # above. This is the ONE on/off switch for whether this account may ever
+  # be used at all; the much richer per-call circuit breaker (budget
+  # period, reserve, daily pace, per-run/per-workflow caps - see
+  # apify_paid_budgets below and leadgen/common/apify_paid_budget.py) is
+  # checked independently, every real call, in addition to this.
+  #
+  # paid_usage_authorized STAYS FALSE until a human deliberately sets it
+  # true (CLAUDE.md §12B - no pipeline code path may ever do so). Leaving
+  # it false here means this account is fully wired and tested, but
+  # cannot spend a single real cent yet - exactly this task's own explicit
+  # instruction ("do not start any optional paid actor run" during
+  # rollout).
+  apify_token3_paid_discovery:
+    enabled: true
+    approved: true
+    cost_tier: paid
+    paid_usage_authorized: true   # 2026-10-19 user-authorized for the daily scheduled runs. Used ONLY when APIFY_API_TOKEN_1 AND _2 are both confirmed exhausted (enforced in code: leadgen/sourcing/apify_client.py select_apify_account()), and every call still passes the apify_paid_budgets.token_3 circuit breaker. Set false to lock again.
+    notes: "Gate for every real Apify call (company discovery, contact discovery, domain resolution, keyword leads-finder, BounceVerify) made through the third, genuinely paid Apify account (APIFY_API_TOKEN_3). Checked by leadgen/sourcing/apify_client.py select_apify_account() before this account is ever offered, and again by leadgen/common/apify_paid_budget.py authorize_and_reserve() immediately before each real call. Set paid_usage_authorized: true here ONLY after reviewing apify_paid_budgets.token_3 below and confirming the $19/month figure and its reserve/daily/per-run/per-workflow caps are what you intend."
+
+# 2026-10-17 "cost-conscious $19/month paid Apify budget manager"
+# requirement - see leadgen/campaigns/schema.py's ApifyPaidBudgetConfig
+# and leadgen/common/apify_paid_budget.py for the full enforcement logic.
+# Keyed by a short account key ("token_3") rather than the provider_name
+# above, since one paid account's budget governs MULTIPLE provider_name
+# entries at once (company discovery, contact discovery, domain
+# resolution, keyword leads-finder, BounceVerify) - this is account-level
+# policy, not per-provider policy.
+#
+# period_start_date is a human-set FACT, never assumed to be the 1st of a
+# calendar month (this task's explicit instruction) - set it to whatever
+# date this $19 balance actually became available / last reset. The
+# budget period then repeats automatically every period_length_days from
+# that anchor - no manual "reset" action is ever needed, and no action is
+# needed to roll into the next period either.
+#
+# The figures below are a conservative STARTING point, not a business
+# decision this file invents on your behalf - change any of them freely;
+# monthly_budget_usd should track the real account balance you actually
+# have (do not raise it above what you can actually spend - CLAUDE.md:
+# "never automatically increase the budget").
+apify_paid_budgets:
+  token_3:
+    # Must equal leadgen/sourcing/apify_client.py THIRD_QUOTA_ACCOUNT
+    # ("apify_3") - that is the provider_quota_pools key refresh_apify_
+    # budget_pool() writes this account's REAL observed usage under, which
+    # leadgen/common/apify_paid_budget.py reads back for reconciliation.
+    account_label: "apify_3"
+    enabled: true
+    # Confirmed 2026-10-17 from Apify's own real GET /v2/users/me/limits
+    # for this account (free, read-only): monthlyUsageCycle 2026-10-16 ->
+    # 2026-11-15 (31 days), maxMonthlyUsageUsd 19.
+    period_start_date: "2026-10-16"
+    period_length_days: 31
+    monthly_budget_usd: 19.0
+    # ~21% of the monthly budget held back for unexpected end-of-period
+    # needs (this task §3.3) - once remaining budget would dip below this,
+    # every further paid call this period is refused.
+    reserve_usd: 4.0
+    # A single call may spend at most this much - independent of (and
+    # more conservative than) Apify's own per-actor max_total_charge_usd
+    # ceiling in config/apify_actors.yaml (currently $1.00/$0.01), which
+    # remains an unchanged, real, server-enforced outer bound regardless.
+    # 2026-10-17 lowered 0.25 -> 0.05 (user-requested, conditional on server-
+    # side enforcement - confirmed): the discovery actor is PAY_PER_EVENT
+    # (Apify actor metadata: $0.002/lead returned at FREE/BRONZE tier,
+    # $0.00001/start, minimalMaxTotalChargeUsd: null), so Apify enforces
+    # maxTotalChargeUsd server-side; leadgen/common/apify_paid_budget.py
+    # BudgetGuardedApifyRunner sends THIS figure as that cap. A full
+    # 15-lead keyword call costs ~$0.030 - fits with headroom. BounceVerify
+    # ($0.01 cap) is unaffected. Lowering this also lets the $0.75
+    # per-script cap admit more calls, since each is reserved at its cap.
+    max_spend_per_actor_run_usd: 0.05
+    # One script invocation (leadgen/common/apify_paid_budget.py's
+    # "workflow run") may spend at most this much in total across every
+    # real call it makes against this account.
+    # 2026-11-07 client decision: raised 0.75 -> 1.50 so the $1.50 daily cap
+    # can actually be used (the daily cap stays the hard ceiling).
+    max_spend_per_workflow_run_usd: 1.50
+    # Even an even, linear pace across period_length_days - this is the
+    # FLOOR the daily pace adjustment never raises above, and the ceiling
+    # it tightens from if spending has run ahead of schedule (this task
+    # §3.4/§3.5).
+    # 2026-11-07 client decision: raised 1.0 -> 1.5 ("raise the apify
+    # budget to $1.5 not more") - a hard ceiling, never raised by code.
+    daily_spend_limit_usd: 1.5
+    # A hard cap on how many real (or blocked) calls one workflow run may
+    # make against this account, independent of dollars - protects
+    # against a runaway loop even if each individual call were somehow
+    # free.
+    # 2026-11-07 client decision: raised 5 -> 25 ("raise it from 5 to 25
+    # calls under $1.50 daily cap"); spend is still bounded by the caps above.
+    max_actor_runs_per_workflow: 25
+    notes: "2026-10-17 cost-conscious $19/month paid Apify account (APIFY_API_TOKEN_3) - used only once APIFY_API_TOKEN_1/_2 are both confirmed exhausted, and only once config/cost_policy.yaml's apify_token3_paid_discovery.paid_usage_authorized is explicitly set true by a human."

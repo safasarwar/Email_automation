@@ -1,0 +1,176 @@
+# Campaign-specific lead qualification (2026-11-19, client-authorized overhaul).
+#
+# Every (lead, campaign) pair gets ONE of three outcomes from the company's own
+# website (leadgen/verification/qualification.py):
+#   QUALIFIED     - own/manufactured physical products, verifiable on its site,
+#                   relevant to THIS campaign's packaging; the only exportable outcome.
+#   REJECTED      - evidence shows it is irrelevant: service business, school,
+#                   healthcare, nonprofit, reseller of other brands only, or (for a
+#                   specialist campaign) products unrelated to the category.
+#   NEEDS_REVIEW  - might be relevant but ownership, product evidence or category
+#                   relevance is unclear. Never exported; needs an explicit review
+#                   (qualification_reviews table, with reason + evidence + reviewer).
+#
+# Evidence is ONLY the company's own site text (title, descriptions, headings,
+# visible homepage text, one same-site product listing page) and schema.org
+# types. The company NAME, the search keyword, the provider industry label and
+# social-media categories are never used as evidence.
+#
+# Bump `version` whenever a rule here changes: stored decisions from an older
+# version are recomputed before they are trusted.
+version: 3
+
+# ---------------------------------------------------------------------------
+# What each campaign actually sells, and the product words that show a buyer.
+#   terms          - products of this category (strong evidence of relevance)
+#   related_terms  - adjacent products: relevance possible but unclear -> NEEDS_REVIEW
+#   specialist     - true: a clear product business with NONE of the category
+#                    terms is REJECTED (unrelated products). false (broad
+#                    campaigns): missing category evidence is NEEDS_REVIEW.
+#   industry_vocabulary - broad campaigns: also accept the product vocabulary of
+#                    these industries (config/homepage_classifier.yaml industry_terms)
+# ---------------------------------------------------------------------------
+campaigns:
+  camp-01:
+    category: custom display boxes (retail-shelf consumer products)
+    specialist: false
+    terms: [snacks, chocolate, candy, confectionery, cosmetics, skincare, skin care, makeup, lip balm, candles,
+            soap, bath bombs, jewelry, jewellery, earrings, toys, board games, puzzles, pet treats, pet food,
+            supplements, vitamins, cbd, e-liquid, cigars, tea, coffee, sauce, spices, phone accessories, headphones,
+            body care, lotion, body butter, hair care, fragrance, perfume, cookies, baked goods, gift boxes]
+    related_terms: [beauty, wellness, gifts, accessories]
+    industry_vocabulary: true
+  camp-02:
+    category: custom boxes (any branded physical product)
+    specialist: false
+    terms: [candles, soap, bath bombs, skincare, skin care, body care, lotion, body butter, cosmetics, makeup, lip balm,
+            hair care, fragrance, perfume, jewelry, jewellery, toys, board games, puzzles, pet treats, pet food,
+            supplements, vitamins, cbd, e-liquid, cigars, snacks, chocolate, candy, confectionery, cookies,
+            baked goods, coffee, tea, sauce, spices, apparel, t-shirts, phone accessories, headphones, gift boxes]
+    related_terms: [gifts, accessories]
+    industry_vocabulary: true
+  camp-03:
+    category: wholesale / bulk custom boxes
+    specialist: false
+    terms: [candles, soap, bath bombs, skincare, skin care, body care, lotion, body butter, cosmetics, makeup, lip balm,
+            hair care, fragrance, perfume, jewelry, jewellery, toys, board games, puzzles, pet treats, pet food,
+            supplements, vitamins, cbd, e-liquid, cigars, snacks, chocolate, candy, confectionery, cookies,
+            baked goods, coffee, tea, sauce, spices, apparel, t-shirts, phone accessories, headphones, gift boxes]
+    related_terms: [gifts, accessories]
+    industry_vocabulary: true
+  camp-04:
+    category: custom branded packaging boxes
+    specialist: false
+    terms: [candles, soap, bath bombs, skincare, skin care, body care, lotion, body butter, cosmetics, makeup, lip balm,
+            hair care, fragrance, perfume, jewelry, jewellery, toys, board games, puzzles, pet treats, pet food,
+            supplements, vitamins, cbd, e-liquid, cigars, snacks, chocolate, candy, confectionery, cookies,
+            baked goods, coffee, tea, sauce, spices, apparel, t-shirts, phone accessories, headphones, gift boxes]
+    related_terms: [gifts, accessories]
+    industry_vocabulary: true
+  camp-05:
+    category: e-liquid packaging
+    specialist: true
+    terms: [e-liquid, e-liquids, eliquid, eliquids, e-juice, e-juices, ejuice, vape juice, vape juices,
+            nicotine salt, nicotine salts, salt nic, nic salt, nic salts, vape liquid, vape liquids, freebase]
+    related_terms: [vape, vapes, vaping, disposable vape, disposables, pod, pods, vape kit, vape kits, e-cigarette]
+    industry_vocabulary: false
+  camp-06:
+    category: cigarette / tobacco packaging
+    specialist: true
+    terms: [cigarette, cigarettes, cigar, cigars, cigarillo, cigarillos, tobacco, pipe tobacco, rolling papers,
+            pre-roll, pre-rolls, preroll, prerolls, hookah tobacco, shisha]
+    related_terms: [hookah, smoking accessories, humidor]
+    industry_vocabulary: false
+    # 2026-11-20 cross-category protection: e-liquid / vape brands name
+    # flavours "Tobacco" and sell "e-cigarettes" - neither is a cigarette or
+    # tobacco product (real cases: 7 Daze, Lost Art Liquids)
+    strip_phrases: [e-cigarette, e-cigarettes, electronic cigarette, electronic cigarettes, e-cig, e-cigs,
+                    tobacco flavor, tobacco flavors, tobacco flavour, tobacco flavours, tobacco flavored,
+                    tobacco flavoured, tobacco-free nicotine, tobacco free nicotine, synthetic nicotine,
+                    tobacco e-liquid, tobacco e-liquids, tobacco e-juice, tobacco vape, tobacco blend e-liquid]
+    ambiguous_terms: [tobacco]
+    ambiguous_context: [e-liquid, eliquid, e-juice, ejuice, vape juice, nicotine salt, nic salt, salt nic, vape,
+                        vaping, disposable vape, vape pod]
+  camp-07:
+    category: candle packaging
+    specialist: true
+    terms: [candle, candles, soy candle, soy candles, scented candle, scented candles, wax melt, wax melts,
+            tealight, tealights, votive, votives, pillar candle]
+    related_terms: [home fragrance, reed diffuser, reed diffusers, room spray, wax]
+    industry_vocabulary: false
+  camp-08:
+    category: soap packaging
+    specialist: true
+    terms: [soap, soaps, bar soap, bar soaps, bath bomb, bath bombs, body wash, shampoo bar, shampoo bars,
+            goat milk soap, castile soap, bath salts, sugar scrub, body scrub, bath fizzies, bath and body]
+    related_terms: [body butter, lotion, lotions, skincare, skin care, bath, body care]
+    industry_vocabulary: false
+
+# ---------------------------------------------------------------------------
+# Business-type evidence (matched word-boundary, case-insensitive).
+# ---------------------------------------------------------------------------
+
+# Strong product evidence: the site itself sells or catalogues products.
+# Generic words ("shop", "brand", "collection", "wholesale") are deliberately
+# NOT here - they were the main source of false positives (a "vape shop", a
+# marketing agency "building brands").
+strong_product_terms: [add to cart, add to bag, shop now, shop all, buy now, our products, our collection,
+                       our collections, product catalog, product catalogue, view products, all products,
+                       best sellers, bestsellers, new arrivals, free shipping, in stock, out of stock,
+                       sold out, per case, case pack, minimum order, moq, sku]
+strong_product_schema_types: [Product, ProductGroup, Offer, AggregateOffer, OnlineStore, ProductCollection]
+
+# Ownership / manufacturing evidence (own brand, own products, private label).
+own_brand_terms: [handmade, hand made, handcrafted, hand-crafted, hand poured, hand-poured, small batch,
+                  small-batch, made in usa, made in the usa, made in america, proudly made, our own,
+                  own brand, private label, white label, we make, we manufacture, manufacturer,
+                  manufacturing, manufactured, our factory, our facility, family owned, family-owned,
+                  founded in, artisan, artisanal, formulated, our formula, our recipe, our recipes,
+                  crafted by, designed by us, made by us, made fresh, house-made, our blends]
+# "our <up to 2 words> <category term>" (e.g. "our hand-poured soy candles") is
+# also own-brand evidence, built from each campaign's terms in code.
+
+# A statement that the company MAKES its products is product evidence on its
+# own (many manufacturers / private-label makers have no online shop -
+# e.g. "USA Candle & Private Label Manufacturer"). So is "our ... <category>".
+maker_terms: [manufacturer, manufacturers, manufacturing, manufactured, we make, we manufacture, private label,
+              white label, our factory, our facility, handmade, hand made, handcrafted, hand-crafted, hand poured,
+              hand-poured, small batch, small-batch, made by us, hand rolled, hand-rolled]
+
+# Reseller evidence: the business sells other companies' brands.
+reseller_terms: [smoke shop, vape shop, vape store, head shop, tobacco shop, tobacco store, tobacconist,
+                 cigar shop, cigar store, liquor store, wine and spirits, dispensary, authorized dealer,
+                 authorized retailer, authorised retailer, brands we carry, we carry, all major brands,
+                 largest selection, huge selection, wide selection, convenience store, gas station, duty free,
+                 department store, distributor of, we distribute]
+# 2026-11-21: navigation / marketing labels that appear on resellers AND on
+# manufacturers that own several brands (real case: Luster Products, a
+# hair-care maker whose "Shop BY BRANDS" menu lists its own Pink / S-Curl
+# lines). On their own they make the business UNCLEAR (NEEDS_REVIEW), never
+# REJECTED; with a clear reseller term above they add nothing.
+weak_reseller_terms: [shop by brand, shop by brands, featured brands, popular brands, top brands, leading brands,
+                      name brands]
+
+# Organisations that are never packaging buyers. Matched against what the site
+# says it IS (title, descriptions, headings) - not the whole body, where e.g. a
+# candle maker may mention a "school fundraiser".
+institution_terms: [school, academy, university, college, preschool, montessori, k-12, charter school,
+                    high school, elementary school, school district, church, ministry, parish,
+                    association, chamber of commerce, museum, library, city of, county of, government]
+institution_schema_types: [School, EducationalOrganization, CollegeOrUniversity, HighSchool, MiddleSchool,
+                           ElementarySchool, Preschool, NGO, GovernmentOrganization, Church, PlaceOfWorship,
+                           Library, Museum]
+nonprofit_terms: [nonprofit, non-profit, not-for-profit, 501(c)(3), 501c3, charitable organization,
+                  charity organization, donate now, make a donation]
+
+# Service / healthcare / venue businesses (in addition to
+# config/homepage_classifier.yaml service_terms and service_schema_types).
+extra_service_terms: [marketing agency, digital marketing, seo services, social media marketing, web design,
+                      branding agency, creative agency, consulting, consultancy, consultants,
+                      book an appointment, schedule an appointment, request a quote for services,
+                      patients, clinic, therapy, therapist, membership, memberships, classes, class schedule,
+                      fitness, workout, personal injury, legal services, accounting services, staffing,
+                      logistics services, freight, moving company, property management, insurance,
+                      financial advisor, wealth management, software company, saas, it services,
+                      managed services, repair services, installation services,
+                      mobile barista, mobile bar, food truck, espresso bar, event catering, coffee cart]

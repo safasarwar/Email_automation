@@ -1,0 +1,183 @@
+# Source of truth for the sourcing COVERAGE sequence (2026-09-02): which
+# US state is actively being sourced, and which cities/areas within that
+# state are processed, in what order. Parsed by
+# leadgen/campaigns/loader.py's load_location_coverage_config() into
+# leadgen/campaigns/schema.py's LocationCoverageConfig.
+#
+# This is deliberately SEPARATE from config/campaigns.yaml: campaign
+# criteria (industry/title/geography_in etc.) decide WHICH campaigns a
+# discovered lead qualifies for; this file decides WHERE the pipeline
+# looks for leads in the first place. Neither file references the other.
+#
+# CRITICAL: this file is NOT a claim that the cities listed below are
+# "every business location in that state" — the system can only track the
+# locations it has actually been told to process (see
+# leadgen/sourcing/location_coverage.py's module docstring). "completed"
+# means only "the configured sourcing pass for that location has run" —
+# never a claim that Los Angeles (or any city) has been exhaustively
+# covered. Add more cities/states here as the client confirms them;
+# nothing invents an exhaustive list on its own.
+
+country: "United States"
+
+# CONFIRMED 2026-09-02: initial rollout starting point, an OPERATIONAL
+# starting choice for this rollout — not a permanent business rule. Change
+# freely here later (e.g. once California is fully worked through, or if
+# the client wants to start elsewhere) — no code change required for that.
+starting_state: "CA"
+
+# Small, explicitly configured starting queue for California — NOT an
+# invented exhaustive list of California cities. Begins with the
+# confirmed starting city (Los Angeles); add more real, confirmed
+# cities/areas here as the client provides them. A future state (e.g. the
+# next one after California) is added the same way: a new entry in this
+# list, in the order it should be worked.
+#
+# Hunter's real Discover API (confirmed via Hunter's own public API
+# documentation, not assumed) supports a headquarters_location filter with
+# `country` + `state` + `city` fields — `state` must be Hunter's own
+# 2-letter US state code ("CA", not "California"), and `city` is only
+# honored together with `country`. leadgen/sourcing/location_coverage.py's
+# location_coverage_to_hunter_discover_filter() reads these values
+# straight from this file — nothing about California or Los Angeles is
+# hard-coded in application logic; changing this file is the only thing
+# required to source a different state/city.
+states:
+  - state: "CA"
+    cities:
+      - "Los Angeles"
+      # 2026-09-08 "USA-wide campaign-demand-driven sourcing" task: real
+      # expansion beyond Los Angeles-only, per the confirmed business
+      # requirement (USA targeting, not LA-only). A small, explicit,
+      # config-driven addition — not an invented exhaustive city list.
+      # Los Angeles's own existing progress/history is completely
+      # untouched by adding these (config/location_coverage.yaml's own
+      # sync is INSERT-only, see leadgen/storage/repository.py's
+      # sync_location_coverage()).
+      - "San Diego"
+      - "San Francisco"
+  # 2026-09-08 addition (same task): a second and third state, proving the
+  # existing state-machine's cross-state transition for real (leadgen/
+  # sourcing/location_coverage.py's _activate_next_state()) rather than
+  # relying on an untested code path. Real major US markets, not an
+  # exhaustive 50-state list — more states/cities can be added here later
+  # the same way, with no code change required.
+  - state: "NY"
+    cities:
+      - "New York City"
+  - state: "IL"
+    cities:
+      - "Chicago"
+
+  # 2026-09-08 "continuous campaign-coverage/replenishment" task: real,
+  # substantial USA-wide expansion — per the explicit business requirement
+  # ("the current five-location configuration must NOT become the
+  # permanent ceiling... USA-wide is the real business requirement"). 26
+  # more real major US metro areas across 20 additional states (bringing
+  # the total configured pool to 29 cities / 23 states), so campaign-
+  # demand-driven sourcing (leadgen.pipeline.run_campaign_deficit_driven_
+  # sourcing_cycle()) has real, substantial geographic room to keep
+  # advancing on a genuine deficit instead of exhausting a small, easily
+  # depleted list. Still NOT a claim of exhaustive 50-state coverage — add
+  # more states/cities here the same way, any time, with no code change
+  # required; this file (and config/overture_geography_bbox.yaml's
+  # matching real bbox entries below) is the ONLY thing that needs to
+  # change. Every city's real bounding box was retrieved the same way as
+  # Los Angeles/San Diego/San Francisco/New York City/Chicago's own
+  # entries — OpenStreetMap's public Nominatim API, one-off, free, keyless
+  # — see config/overture_geography_bbox.yaml for the cited values.
+  - state: "TX"
+    cities:
+      - "Houston"
+      - "Dallas"
+      - "Austin"
+      - "San Antonio"
+  - state: "AZ"
+    cities:
+      - "Phoenix"
+  - state: "PA"
+    cities:
+      - "Philadelphia"
+  - state: "WA"
+    cities:
+      - "Seattle"
+  - state: "CO"
+    cities:
+      - "Denver"
+  - state: "MA"
+    cities:
+      - "Boston"
+  - state: "FL"
+    cities:
+      - "Miami"
+      - "Orlando"
+      - "Tampa"
+  - state: "GA"
+    cities:
+      - "Atlanta"
+  - state: "MI"
+    cities:
+      - "Detroit"
+  - state: "MN"
+    cities:
+      - "Minneapolis"
+  - state: "OR"
+    cities:
+      - "Portland"
+  - state: "NV"
+    cities:
+      - "Las Vegas"
+  - state: "TN"
+    cities:
+      - "Nashville"
+  - state: "NC"
+    cities:
+      - "Charlotte"
+  - state: "OH"
+    cities:
+      - "Columbus"
+  - state: "IN"
+    cities:
+      - "Indianapolis"
+  - state: "MD"
+    cities:
+      - "Baltimore"
+  - state: "MO"
+    cities:
+      - "Kansas City"
+  - state: "WI"
+    cities:
+      - "Milwaukee"
+  - state: "LA"
+    cities:
+      - "New Orleans"
+  - state: "UT"
+    cities:
+      - "Salt Lake City"
+
+# Destination for the SEPARATE US Coverage/Sourcing Tracking Google Sheet
+# (leadgen/export/location_tracking_sheet.py) — an operational view only,
+# never the source of truth (SQLite's location_coverage table is).
+#
+# CONFIRMED 2026-09-08: the client created this Sheet, shared it with the
+# service account, and provided the real spreadsheet ID (previously in
+# .env as Google_SHEETS_SPREADSHEET_coverage_tracking — moved here to match
+# the existing convention every one of the 8 campaign Sheet IDs already
+# uses in config/campaigns.yaml: a real Sheet ID is an identifier, not a
+# credential, so it belongs in checked-in config, not .env). Read-only
+# validated 2026-09-08 (GoogleSheetsWriter.describe()) — found the
+# `Coverage` tab did not yet exist (only a blank default `Sheet1`).
+#
+# CONFIRMED 2026-09-09: the `Coverage` tab was safely initialized for real
+# (GoogleSheetsWriter.ensure_tab_with_headers(), scripts/
+# run_real_tracking_sheet_init_20260909.py) — created ONLY the `Coverage`
+# tab (Sheet1 untouched, not deleted/renamed) and wrote
+# leadgen.export.location_tracking_sheet.TRACKING_SHEET_HEADERS as its
+# header row, exactly once. Verified idempotent by running the same script
+# a second time (created_tab/wrote_headers both False the second time). No
+# data rows were written — the tab has a header row only.
+#
+# This still does NOT make the tracking sheet the source of truth, and
+# still does NOT affect the 8 campaign lead sheets in any way.
+tracking_google_sheet_id: "1ECNpi5T3P__eXkFA3zs1Bg6uFzSprCekuEkYEunQyIg"
+tracking_sheet_tab: "Coverage"

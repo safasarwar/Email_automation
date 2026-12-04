@@ -1,0 +1,94 @@
+# Overture Places company discovery needs a real numeric bounding box
+# (xmin, ymin, xmax, ymax in WGS84 decimal degrees) per configured
+# city/area — unlike Hunter (a named headquarters_location filter) or OSM
+# Overpass (a named-area query), Overture's public dataset is queried by
+# geographic extent. This file is deliberately SEPARATE from
+# config/location_coverage.yaml (which stays a plain city-name list, used
+# by every other source) so no unrelated pipeline component needed to
+# change shape for this one source's requirement.
+#
+# "Los Angeles" below is the real City of Los Angeles boundary, retrieved
+# 2026-09-17 from OpenStreetMap's public Nominatim API (a real, citable,
+# free, keyless lookup - one-off, not a per-run geocoding dependency):
+#   boundingbox: [33.6595410, 34.3373060, -118.6681798, -118.1552983]
+#   (south, north, west, east - reordered to [xmin, ymin, xmax, ymax] below)
+# Never invented; add a new entry the same way (a real, cited boundary
+# lookup) if a future location is added to location_coverage.yaml - nothing
+# here invents or approximates a bbox from a city name alone.
+bbox:
+  "Los Angeles": [-118.6681798, 33.6595410, -118.1552983, 34.3373060]
+
+  # 2026-09-08 "USA-wide campaign-demand-driven sourcing" task: real city
+  # boundaries retrieved the SAME way as Los Angeles's own entry above —
+  # OpenStreetMap's public Nominatim API (nominatim.openstreetmap.org/search),
+  # a real, free, keyless, one-off lookup — reordered from Nominatim's own
+  # [south, north, west, east] to [xmin, ymin, xmax, ymax] below. Never
+  # invented/approximated from a city name alone.
+  # San Diego: boundingbox [32.5347979, 33.1141940, -117.3098161, -116.9057417]
+  "San Diego": [-117.3098161, 32.5347979, -116.9057417, 33.1141940]
+  # San Francisco: boundingbox [37.6403143, 37.9296678, -123.1738250, -122.2814578]
+  "San Francisco": [-123.1738250, 37.6403143, -122.2814578, 37.9296678]
+  # New York City: boundingbox [40.4765780, 40.9176300, -74.2588430, -73.7002330]
+  "New York City": [-74.2588430, 40.4765780, -73.7002330, 40.9176300]
+  # Chicago: boundingbox [41.6445310, 42.0230529, -87.9400876, -87.5241243]
+  "Chicago": [-87.9400876, 41.6445310, -87.5241243, 42.0230529]
+
+  # 2026-09-08 "continuous campaign-coverage/replenishment" task: 26 more
+  # real city boundaries, retrieved the SAME way as every entry above
+  # (OpenStreetMap's public Nominatim API, nominatim.openstreetmap.org/search,
+  # one-off, free, keyless), matching the 26 new cities added to
+  # config/location_coverage.yaml the same day. Reordered from Nominatim's
+  # own [south, north, west, east] to [xmin, ymin, xmax, ymax] below, never
+  # invented/approximated from a city name alone.
+  # Houston: boundingbox [29.5370705, 30.1103506, -95.9097419, -95.0120525]
+  "Houston": [-95.9097419, 29.5370705, -95.0120525, 30.1103506]
+  # Dallas: boundingbox [32.6132160, 33.0239366, -97.0004820, -96.4636317]
+  "Dallas": [-97.0004820, 32.6132160, -96.4636317, 33.0239366]
+  # Austin: boundingbox [30.0985133, 30.5166255, -97.9367663, -97.5605288]
+  "Austin": [-97.9367663, 30.0985133, -97.5605288, 30.5166255]
+  # San Antonio: boundingbox [29.1862572, 29.7309623, -98.8131865, -98.2230029]
+  "San Antonio": [-98.8131865, 29.1862572, -98.2230029, 29.7309623]
+  # Phoenix: boundingbox [33.2904827, 33.9183794, -112.3240289, -111.9255304]
+  "Phoenix": [-112.3240289, 33.2904827, -111.9255304, 33.9183794]
+  # Philadelphia: boundingbox [39.8670050, 40.1379593, -75.2802660, -74.9558314]
+  "Philadelphia": [-75.2802660, 39.8670050, -74.9558314, 40.1379593]
+  # Seattle: boundingbox [47.4810022, 47.7341503, -122.4596960, -122.2244330]
+  "Seattle": [-122.4596960, 47.4810022, -122.2244330, 47.7341503]
+  # Denver: boundingbox [39.6143008, 39.9142087, -105.1098845, -104.5996997]
+  "Denver": [-105.1098845, 39.6143008, -104.5996997, 39.9142087]
+  # Boston: boundingbox [42.2279149, 42.3969775, -71.1912442, -70.8044881]
+  "Boston": [-71.1912442, 42.2279149, -70.8044881, 42.3969775]
+  # Miami: boundingbox [25.7090517, 25.8557827, -80.3197600, -80.1391570]
+  "Miami": [-80.3197600, 25.7090517, -80.1391570, 25.8557827]
+  # Orlando: boundingbox [28.3480634, 28.6142830, -81.5075377, -81.1241435]
+  "Orlando": [-81.5075377, 28.3480634, -81.1241435, 28.6142830]
+  # Tampa: boundingbox [27.8126539, 28.1713602, -82.6488200, -82.2538678]
+  "Tampa": [-82.6488200, 27.8126539, -82.2538678, 28.1713602]
+  # Atlanta: boundingbox [33.6479187, 33.8868230, -84.5508540, -84.2895600]
+  "Atlanta": [-84.5508540, 33.6479187, -84.2895600, 33.8868230]
+  # Detroit: boundingbox [42.2551920, 42.4503959, -83.2879590, -82.9104391]
+  "Detroit": [-83.2879590, 42.2551920, -82.9104391, 42.4503959]
+  # Minneapolis: boundingbox [44.8901500, 45.0512498, -93.3291250, -93.1938590]
+  "Minneapolis": [-93.3291250, 44.8901500, -93.1938590, 45.0512498]
+  # Portland: boundingbox [45.4325360, 45.6528812, -122.8367489, -122.4720252]
+  "Portland": [-122.8367489, 45.4325360, -122.4720252, 45.6528812]
+  # Las Vegas: boundingbox [36.1295540, 36.4014810, -115.4065750, -115.0620660]
+  "Las Vegas": [-115.4065750, 36.1295540, -115.0620660, 36.4014810]
+  # Nashville: boundingbox [35.9677850, 36.4054960, -87.0547660, -86.5155880]
+  "Nashville": [-87.0547660, 35.9677850, -86.5155880, 36.4054960]
+  # Charlotte: boundingbox [35.0105195, 35.4002508, -81.0116951, -80.6348755]
+  "Charlotte": [-81.0116951, 35.0105195, -80.6348755, 35.4002508]
+  # Columbus: boundingbox [39.8086936, 40.1573082, -83.2101797, -82.7713119]
+  "Columbus": [-83.2101797, 39.8086936, -82.7713119, 40.1573082]
+  # Indianapolis: boundingbox [39.6321626, 39.9275253, -86.3281207, -85.9380401]
+  "Indianapolis": [-86.3281207, 39.6321626, -85.9380401, 39.9275253]
+  # Baltimore: boundingbox [39.1972328, 39.3719992, -76.7112977, -76.5296757]
+  "Baltimore": [-76.7112977, 39.1972328, -76.5296757, 39.3719992]
+  # Kansas City: boundingbox [38.8271760, 39.3566620, -94.7659170, -94.3855220]
+  "Kansas City": [-94.7659170, 38.8271760, -94.3855220, 39.3566620]
+  # Milwaukee: boundingbox [42.9208160, 43.1949437, -88.0710611, -87.8627124]
+  "Milwaukee": [-88.0710611, 42.9208160, -87.8627124, 43.1949437]
+  # New Orleans: boundingbox [29.8654809, 30.1994687, -90.1399307, -89.6251763]
+  "New Orleans": [-90.1399307, 29.8654809, -89.6251763, 30.1994687]
+  # Salt Lake City: boundingbox [40.6999263, 40.8533905, -112.1013916, -111.7404843]
+  "Salt Lake City": [-112.1013916, 40.6999263, -111.7404843, 40.8533905]

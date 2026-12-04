@@ -1,0 +1,184 @@
+# Global pipeline settings (CLAUDE.md §20/21/30). Kept separate from
+# campaigns.yaml because it governs the pipeline as a whole, not any one
+# campaign, and changes on a different cadence.
+
+pipeline_version: 1
+
+# leadgen/campaigns/validate.py checks the live campaigns.yaml against this
+# expected shape at startup and hard-stops on mismatch. This is the current
+# real-world structure, expressed as configuration — not hardcoded in
+# Python — specifically so it can be edited here if the mailbox setup
+# changes later (CLAUDE.md §21).
+expected_campaign_count: 8
+expected_total_mailboxes: 25
+expected_mailbox_distribution:
+  - domains: 5
+    mailboxes_per_domain: 4
+  - domains: 2
+    mailboxes_per_domain: 2
+  - domains: 1
+    mailboxes_per_domain: 1
+
+# Whether two active campaigns are allowed to share the same
+# google_sheet_id. Default false per CLAUDE.md §20 ("no two campaigns
+# accidentally share a destination sheet unless explicitly allowed").
+allow_shared_sheet_ids: false
+
+# CLAUDE.md §12A — verified-result freshness. A verification result older
+# than this is treated as stale and must be re-verified before export.
+email_verification_ttl_days: 30
+
+# CLAUDE.md §8 — shared retry defaults for every external adapter
+# (sourcing providers, enrichment, email verification, Google Sheets).
+# Per-provider overrides belong with that provider's adapter config, not
+# here.
+retry:
+  max_attempts: 5
+  base_delay_seconds: 1
+  max_delay_seconds: 60
+
+# CLAUDE.md §19 — dry_run must be explicitly turned off to perform a real
+# export; it does not default to a live run.
+dry_run_default: true
+
+# Confirmed requirement: "do not treat all titles as equally strong
+# matches" — primary must stay >= secondary and >= executive
+# (leadgen/campaigns/validate.py enforces this ordering at startup). These
+# specific numbers are NOT a confirmed business figure — the client gave
+# the tier ORDER, not point values — so they default to preserving that
+# order (primary=full credit, secondary/executive=half credit) and can be
+# retuned here without touching scoring code once real weights are given.
+title_tier_weights:
+  primary: 1.0
+  secondary: 0.5
+  executive: 0.5
+
+# 2026-09-20 "automated campaign operation" requirement: campaign lead-
+# quantity targets are calculated from THIS rate x each campaign's own
+# mailboxes.yaml/campaigns.yaml mailbox count — never a hard-coded total.
+# The client's own figures (25 mailboxes -> ~150 new qualified leads per
+# working day -> ~750/week -> ~3,300/month) reduce to exactly 6 per
+# mailbox per working day (24/4, 12/2, 6/1 all equal 6) - see
+# leadgen/campaigns/targets.py. Changing either number here immediately
+# changes every campaign's computed daily/weekly target with no code
+# change; per-campaign overrides are NOT supported (not a confirmed
+# requirement) - if that's ever needed, add it to campaigns.yaml as an
+# optional per-campaign field there, not here.
+target_leads_per_mailbox_per_day: 6
+working_days_per_week: 5
+
+# 2026-09-08 "continuous campaign-coverage/replenishment" requirement:
+# configurable inventory/reserve buffer, on top of each campaign's own
+# daily_target, of already-qualified/verified/exportable assignments to
+# keep on hand for FUTURE outreach cycles (never raw/unverified discoveries
+# - leadgen/campaigns/target_tracking.py's compute_campaign_replenishment_
+# status() only counts current "assigned"/"retained_for_future" - i.e.
+# already fully-verified per CLAUDE.md §12A - assignments as usable
+# inventory). reserve_target = round(daily_target * this multiplier).
+#
+# CONFIRMED 2026-09-08: 0.5 (half of one additional day's target) as the
+# initial operational value - e.g. camp-05 (target 12/day) aims to keep 6
+# spare verified assignments on hand, camp-07/camp-08 (target 24/day) aim
+# for 12 spare. This is an OPERATIONAL choice, not a permanent business
+# rule (same status as location_coverage.yaml's starting_state) - change
+# freely here later with no code change. 0.0 would fully disable the
+# reserve (sourcing would only ever close today's own exact deficit,
+# reproducing the pre-2026-09-08 behavior).
+inventory_reserve_multiplier: 0.5
+
+# 2026-09-10 "fair campaign sourcing allocation" fix — real production
+# incident 2026-09-09: the 08:00 deficit-driven sourcing cycle's entire
+# max_units_total budget for the day was consumed by camp-01/02/03/04's
+# pending backlog at Los Angeles before camp-05/06/07/08 (whose LA-side
+# industries were already complete) ever got a turn to advance to their
+# own next configured city. Every campaign with a real, current sourcing
+# deficit is now guaranteed at least this many real (location, industry)
+# units of priority attention per bounded cycle invocation before any
+# campaign may consume capacity beyond its own floor - see
+# leadgen/pipeline.py's run_campaign_deficit_driven_sourcing_cycle().
+# CONFIRMED 2026-09-10: 1 (every deficient campaign gets at least one
+# real attempt) - an operational figure, human-adjustable here with no
+# code change, same status as inventory_reserve_multiplier above.
+min_sourcing_units_per_deficient_campaign: 1
+
+# 2026-09-11 "keyword leads-finder in the daily cycle": the KEYWORD
+# leads-finder sourcing method (the one the client used manually for soap
+# and e-liquid) now runs at the start of the 08:00 deficit cycle for the 4
+# specialist campaigns that declare `leadsfinder_keywords` in
+# config/campaigns.yaml (camp-05 e-liquid, 06 cigarette/tobacco, 07
+# candle, 08 soap). This is how many results the pipelinelabs/leads-finder
+# Actor is asked for PER specialist campaign PER daily run. The pass pages
+# forward via a persisted per-campaign offset (leadsfinder_keyword_progress
+# table) so it never re-pulls the same leads (or re-spends Apify budget) -
+# so this is "new leads per campaign per day". Kept small to protect the
+# finite Apify free monthly budget; the pass also self-limits on the
+# tracked budget pool and skips cleanly when it is spent. 0 disables the
+# keyword pass entirely (the location-walk deficit cycle still runs).
+leadsfinder_keyword_max_items_per_campaign: 15
+
+# 2026-10-09 TEMPORARY local-only verification mode (CLAUDE.md §12A - this
+# does NOT weaken the export gate; it only changes which real providers the
+# chain is allowed to call). "provider_chain" is the full real chain:
+# Hunter standalone -> Abstract -> EmailAwesome -> MailVeri (excluded,
+# non-functional) -> local conservative checks. "local_only" skips every
+# external provider entirely - ONLY the existing local conservative checks
+# (syntax / disposable-domain / role-account / MX-if-configured) run, which
+# per leadgen/verification/local_fallback_verify.py's own documented policy
+# can NEVER produce a `verified` result - a lead stuck at `unknown` today
+# stays stuck at `unknown` in local_only mode too, just without wasting a
+# call against an already-exhausted/erroring provider. Switch back to
+# "provider_chain" once Hunter/Abstract/EmailAwesome's quotas/billing
+# periods have reset - no code change needed either way.
+#
+# 2026-10-12 "bounceverify_first" was activated, then REMOVED 2026-10-17
+# ("strict email verification provider priority"): it called the paid
+# Apify BounceVerify actor for every email while EmailAwesome still had a
+# usable balance (EmailAwesome returned real VALID/INVALID verdicts up to
+# 2026-10-12 and never reported quota exhaustion). "provider_chain" is now
+# the ONE chain: EmailAwesome -> Hunter verifier -> Abstract -> (MailVeri,
+# disabled) -> BounceVerify/Apify LAST RESORT -> local conservative check.
+# BounceVerify runs only when every configured provider before it is
+# genuinely exhausted or unauthorized for that email - see
+# leadgen/verification/chained_verification.py.
+verification_mode: provider_chain
+
+# 2026-10-09 TEMPORARY, opt-in "local-evidence export" pilot policy -
+# SEPARATE from verification_mode above. CLAUDE.md §12A's hard gate remains
+# the unconditional default: false means ONLY a genuinely `verified` email
+# may export, exactly as always. Set to true to ALSO allow a lead whose
+# local checks confirmed syntax + non-disposable + non-role-based + a
+# CONFIRMED-present MX record (email_local_evidence_level=
+# "locally_plausible" - leadgen/verification/local_fallback_verify.py) to
+# pass the verification portion of export validation. This does NOT change
+# email_verification_status and does NOT bypass any other export check
+# (suppression, campaign/assignment validity, etc.) - see
+# leadgen/export/final_validation.py. A locally-plausible email is NOT
+# confirmed to have a real mailbox behind it - this is a deliberate,
+# informed, temporary risk tradeoff for continued lead flow while Hunter/
+# Abstract/EmailAwesome are unavailable, explicitly approved by the client,
+# not a general-purpose quality bar. Set back to false to return to strict
+# mode immediately - no database reset or code change needed either way.
+allow_local_evidence_export: false
+
+# 2026-10-24: before the outreach cycle exports a WAITING match (a campaign
+# match retained from an earlier day), re-check it against TODAY's routing
+# rules; a match that now fails (e.g. after the camp-07 vocabulary
+# tightening) is recorded as rejected and never exported. Only ever removes
+# candidates - never adds one. Local check, no provider call.
+requalify_waiting_pairs_at_outreach: true
+
+# 2026-11-13 the client lifted this rule; 2026-11-16 RESTORED to true by
+# client instruction after the ReachInbox audit (the same companies were
+# being pitched by several brands). Independently of this setting, the
+# global cross-campaign restriction (leadgen/campaigns/company_claims.py)
+# now blocks exporting a person/company to a second campaign at all.
+one_campaign_per_lead_per_day: true
+
+# 2026-10-28: a location-walk unit that failed this many times in a row on a
+# retryable outcome (provider/contact discovery unavailable, paid budget
+# refused) is skipped until the cooldown has passed - it stays pending and
+# is retried after that, but no longer blocks every other unit. Real case:
+# CA/Los Angeles 'Bakery & Confectionery' retried on every pass since
+# 2026-10-24. Changes no cap; 0 disables the limit.
+location_unit_retry_limit: 2
+location_unit_retry_cooldown_days: 7

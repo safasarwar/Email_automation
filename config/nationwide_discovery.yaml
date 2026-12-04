@@ -1,0 +1,93 @@
+# Nationwide discovery scope (2026-10-25) - WHERE the Apify leads-finder
+# searches, never WHO qualifies (every lead still passes dedup, suppression,
+# the verification hard gate, ICP scoring and the router's evidence rules).
+#
+# Confirmed against the Actor's published input schema
+# (apify.com/pipelinelabs/leads-finder-with-emails-apollo-lusha-zoominfo/
+# input-schema, read 2026-10-25): personLocationCountryIncludes,
+# personLocationStateIncludes and personLocationCityIncludes (plus the
+# companyLocation* equivalents) are all supported, state values as FULL
+# English names. Nationwide = country "United States" alone (used by the
+# USA-wide query terms); systematic coverage = one saved search per state,
+# tracked in SQLite so later runs continue from states not yet searched.
+#
+# Before this file, the keyword pass sliced only the 24 states listed in
+# config/location_coverage.yaml (which exists for the CITY walk), and the
+# four broad campaigns (camp-01..04) had no state-level or nationwide path
+# at all - only the 55-city walk.
+
+# Every US state + DC, as the full names the Actor's examples use. US
+# territories are not listed: the Actor publishes no accepted-value list and
+# none of its examples include one - add them here once confirmed.
+states:
+  - Alabama
+  - Alaska
+  - Arizona
+  - Arkansas
+  - California
+  - Colorado
+  - Connecticut
+  - Delaware
+  - District of Columbia
+  - Florida
+  - Georgia
+  - Hawaii
+  - Idaho
+  - Illinois
+  - Indiana
+  - Iowa
+  - Kansas
+  - Kentucky
+  - Louisiana
+  - Maine
+  - Maryland
+  - Massachusetts
+  - Michigan
+  - Minnesota
+  - Mississippi
+  - Missouri
+  - Montana
+  - Nebraska
+  - Nevada
+  - New Hampshire
+  - New Jersey
+  - New Mexico
+  - New York
+  - North Carolina
+  - North Dakota
+  - Ohio
+  - Oklahoma
+  - Oregon
+  - Pennsylvania
+  - Rhode Island
+  - South Carolina
+  - South Dakota
+  - Tennessee
+  - Texas
+  - Utah
+  - Vermont
+  - Virginia
+  - Washington
+  - West Virginia
+  - Wisconsin
+  - Wyoming
+
+# State-level INDUSTRY pass for campaigns WITHOUT a keyword list (camp-01..04):
+# one Actor call = people with the campaigns' approved buyer titles at
+# companies in ONE confirmed Actor industry (config/apify_industry_mapping.yaml
+# - the same taxonomy the existing Apify company discovery already uses), in
+# ONE state. Gated by the existing apify_company_discovery cost-policy entry
+# and every Apify account-3 budget cap; progress per (industry, state).
+#   max_calls_per_pass - hard cap for this pass in ONE sourcing pass.
+#
+# DISABLED 2026-10-25 after its first live run: the Actor's industry values
+# are far broader than this project's canonical industries. "Health,
+# Wellness & Fitness" (mapped to CBD & Wellness) returned gyms, yoga/Pilates
+# studios, physical therapy, a YMCA, urgent care and a dental lab; "Consumer
+# Goods" (mapped to Toys & Games) returned HVAC, office equipment, a photo
+# studio and a brewery - and the router accepts that stamp as taxonomy
+# evidence, so poor-fit businesses were exported. Keep disabled until each
+# Actor industry value has a defensible fit check (see the 2026-10-25 report).
+industry_pass:
+  enabled: false
+  max_calls_per_pass: 2

@@ -1,0 +1,29 @@
+# LA Office of Finance "Listing of Active Businesses" open-data NAICS
+# mapping (2026-09-16 "genuinely solve the Hunter operational dependency"
+# task) — see leadgen/sourcing/la_open_data_company_discovery.py's module
+# docstring for the full evidentiary discussion.
+#
+# Maps ONLY the canonical industries where a REAL, SPECIFIC (non-catch-all)
+# NAICS code exists — confirmed via the Census Bureau's own NAICS index
+# descriptions, never guessed. Deliberately excludes broad/ambiguous codes
+# like 339999 "All Other Miscellaneous Manufacturing" (56 unrelated
+# sub-industries, including candles, jewelry, brooms, buttons, and dozens
+# of other unrelated goods) - using a catch-all code as "industry evidence"
+# would make a match a guess among dozens of possibilities, not a fact,
+# violating this project's "known industry must be a fact, not an
+# inference" discipline (leadgen/sourcing/company_discovery.py
+# CompanyCandidate.industry).
+#
+# Every other canonical industry (Candles & Home Fragrance, Vape &
+# E-Cigarette, CBD & Wellness, Cannabis / Pre-Roll, Pet Products, Industrial
+# Products, Gifts, Seasonal Products, Subscription Products) is left
+# UNMAPPED here on purpose: NAICS either has no dedicated code for it at
+# all (Gifts, Seasonal Products, Subscription Products describe a business
+# MODEL or retail category, not a manufacturing classification NAICS can
+# express), or the only applicable code is a broad catch-all (Candles,
+# Vape, Pet Products, CBD, Cannabis all fall under 339999 or a
+# retail-only code, not a specific one). This is reported honestly, not
+# assumed solvable, exactly like Hunter's own unmapped-industry list.
+mapping:
+  "Toys & Games": ["339930"]   # Doll, Toy, and Game Manufacturing - specific, dedicated NAICS code
+  "Stationery": ["322230"]     # Stationery Product Manufacturing - specific, dedicated NAICS code

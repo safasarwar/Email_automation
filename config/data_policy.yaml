@@ -1,0 +1,56 @@
+# CLAUDE.md §11A/§11B — minimum necessary data. Canonical allow-list of
+# fields the pipeline may retrieve/enrich, each with its documented
+# downstream purpose(s). A field not listed here is not retrieved by
+# default, no matter what a provider bundles into a response — enrichment
+# adapters must drop unlisted fields before persisting (§11A: "store only
+# the fields required... where practical").
+#
+# This list was audited against the final Google Sheet schema (CLAUDE.md
+# §16) — every field below is required by at least one of routing,
+# personalization, email selection, verification, suppression, or the
+# default export schema. company_website and city were considered and
+# removed: neither is used by any icp_rules dimension or required by the
+# default schema (see §16 "Removed from the default schema").
+#
+# purposes must be one of: icp_scoring, email_selection, email_verification,
+# suppression, personalization, export.
+
+fields:
+  company_name: [icp_scoring, personalization, export]
+  company_domain: [icp_scoring, email_selection, email_verification, export]
+  industry: [icp_scoring, export]
+  company_size: [icp_scoring, export]
+  country: [icp_scoring, suppression, export]
+  first_name: [personalization, export]
+  last_name: [personalization, export]
+  job_title: [icp_scoring, personalization, export]
+  email: [email_selection, email_verification, suppression, export]
+
+# Optional fields: NEVER requested via targeted enrichment by default — no
+# external call is ever made for these. May be stored only if (a) a
+# specific campaign's template_ids config explicitly declares a
+# personalization use for it, AND (b) the field already arrived for free in
+# a raw source/enrichment response (never fetched for its own sake).
+optional_fields:
+  city: [personalization]              # e.g. a "hi from {city}" opener
+  company_website: [personalization]   # e.g. a "saw your site" opener
+
+# Fields explicitly NOT retrieved by default (CLAUDE.md §11A), and not
+# available even as campaign-declared optional fields without a documented,
+# approved exception — listed here so the exclusion is visible/auditable,
+# not just an absence:
+#   phone, direct_dial, personal_phone, postal_address, linkedin_url,
+#   revenue, employee_count, technology_stack, social_profiles
+
+# 2026-10-27 website evidence (NOT lead fields - never enriched, exported or
+# written to a sheet). leadgen/verification/homepage_evidence.py may read a
+# company's OWN public homepage and keep only these four text fields, cached
+# per domain for 90 days in provider_cache (provider "homepage_evidence"),
+# purpose: icp_scoring evidence (does the business actually sell products in
+# its stamped industry?). Never collected: page bodies, links, contact
+# details, people's names, cookies, headers, anything behind a login.
+website_evidence:
+  homepage_title: [icp_scoring]
+  homepage_meta_description: [icp_scoring]
+  homepage_og_description: [icp_scoring]
+  homepage_schema_types: [icp_scoring]

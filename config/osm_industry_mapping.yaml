@@ -1,0 +1,78 @@
+# Confirmed-only mapping: OUR canonical config/campaigns.yaml `industry_in`
+# label -> the exact OpenStreetMap `shop=*` tag value(s) that represent it.
+# The company-discovery FALLBACK source (leadgen/sourcing/
+# osm_company_discovery.py OsmOverpassCompanyDiscoveryProvider), used ONLY
+# when Hunter has no mapping for a canonical industry, or Hunter is
+# unavailable/exhausted/returns zero usable results for one it does map
+# (2026-09-11, "company discovery must become provider-independent").
+#
+# ---------------------------------------------------------------------------
+# PROVENANCE OF EVERY VALUE BELOW
+# ---------------------------------------------------------------------------
+# Every value is a literal, exact tag value from OpenStreetMap's own wiki
+# documentation (wiki.openstreetmap.org/wiki/Tag:shop=<value>), confirmed
+# 2026-09-11 by fetching each page individually — never paraphrased,
+# reformatted, or invented. The OpenStreetMap wiki is the closest thing OSM
+# has to an authoritative taxonomy reference (there is no single vendored
+# JSON file the way Hunter publishes industries.json), so each value's
+# confirmation is recorded here rather than in a vendored fixture file.
+#
+# NO API KEY, NO CREDIT CARD, NO SIGNUP required to query this data (the
+# public Overpass API — confirmed via OSM's own API usage policy,
+# operations.osmfoundation.org/policies/api/ — "does not require an API key
+# ... provided for read only purposes"). This is a genuinely different
+# category from every paid-API candidate researched for this project
+# (Yelp Fusion API's free tier was discontinued/converted to paid pricing as
+# of this research; Google Places API requires billing to be enabled even
+# for its "free" monthly allowance) — both were rejected on exactly that
+# basis, consistent with this project's permanent $0/no-card policy.
+#
+# ---------------------------------------------------------------------------
+# IMPORTANT BUSINESS-FIT CAVEAT — READ BEFORE ENABLING
+# ---------------------------------------------------------------------------
+# OpenStreetMap `shop=*` data represents local RETAIL STOREFRONTS (a physical
+# shop a customer could walk into), not necessarily the brand/manufacturer/
+# wholesaler that actually buys custom packaging — which is what Hunter's own
+# industry taxonomy targets (e.g. "Soap and Cleaning Product Manufacturing").
+# A "vape shop" found via shop=e-cigarette might be a small independent
+# retailer reselling other brands' products, not itself a packaging buyer.
+# This is a genuine, non-obvious data-quality tradeoff, not a technical
+# defect — see leadgen/sourcing/osm_company_discovery.py's module docstring
+# and Docs/sourcing/hunter_industry_mapping_audit.md's 2026-09-11 addendum
+# for the full discussion. config/cost_policy.yaml's
+# osm_overpass_company_discovery entry ships DISABLED specifically so this
+# tradeoff gets a deliberate, separate human decision before any real lead
+# sourced this way reaches a campaign — never assumed acceptable by this
+# code.
+#
+# Mapping rules applied (same discipline as hunter_industry_mapping.yaml):
+#   1. Only values confirmed present, verbatim, on OSM's own wiki.
+#   2. No adjacent-category substitution (e.g. no mapping CBD to
+#      shop=herbalist — not a confirmed equivalent, left unmapped).
+#   3. A canonical industry with no confirmed OSM tag is left OUT of this
+#      file entirely — never guessed, never forced into an approximate tag.
+
+mapping:
+  "Vape & E-Cigarette":
+    - "e-cigarette"
+  "Candles & Home Fragrance":
+    - "candles"
+  "Pet Products":
+    - "pet"
+  "Toys & Games":
+    - "toys"
+  "Gifts":
+    - "gift"
+  "Stationery":
+    - "stationery"
+  "Cannabis / Pre-Roll":
+    - "cannabis"
+
+# Deliberately NOT mapped here (confirmed 2026-09-11, no adjacent-category
+# guessing) — remain relevant_but_currently_unsourceable unless a future,
+# separately-confirmed source covers them:
+#   CBD & Wellness        - no specific, confirmed OSM shop tag (shop=herbalist
+#                           is a plausible NEAR-match, not a confirmed one)
+#   Industrial Products   - too broad/no single confirmed retail-shop tag
+#   Seasonal Products      - a merchandising concept, not a shop category
+#   Subscription Products  - a business model, not a shop category

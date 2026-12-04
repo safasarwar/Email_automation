@@ -1,0 +1,73 @@
+# Overture Places category mapping (2026-09-17 "make Hunter a preferred,
+# not required, company-discovery source" task) — see
+# leadgen/sourcing/overture_places_company_discovery.py's module docstring
+# for the full evidentiary discussion.
+#
+# Maps ONLY canonical industries with a REAL, CONFIRMED Overture
+# `categories.primary` value — confirmed via an actual bounded read of the
+# real dataset over Los Angeles this session (not guessed from a name, and
+# not assumed from documentation, since Overture's own published category
+# list could not be located as a fetchable, current, machine-readable
+# file). Every value below returned real, named LA businesses when tested.
+#
+# Values tried but confirmed NOT to exist / zero real results in the tested
+# area (never guessed into this file): toy_and_game_store,
+# home_fragrance_store, vape_shop, electronic_cigarette_store,
+# pet_supply_store, stationery_store, cbd_store, hemp_store, wellness_store.
+# Every other canonical industry (CBD & Wellness, Cannabis / Pre-Roll,
+# Industrial Products, Stationery, Seasonal Products, Subscription
+# Products) is deliberately left unmapped here - this is the SAME "no
+# adjacent-category mapping on name similarity, no broad-parent
+# substitution" discipline already applied to Hunter's own taxonomy mapping
+# (see Docs/sourcing/hunter_industry_mapping_audit.md).
+#
+# 2026-09-08 "USA-wide campaign-demand-driven sourcing" task: "candle_store"
+# RE-ADDED for "Candles & Home Fragrance". This is a REAL, previously-
+# confirmed Overture category value (a real 2026-09-17 query used it and
+# got a real HTTP response) — it was excluded from this mapping only
+# because that one real query, scoped to Los Angeles only, returned zero
+# rows. That is a GEOGRAPHIC finding (no matching business in LA's own
+# bbox that day), not a taxonomy-validity finding, exactly the distinction
+# CLAUDE.md/this task draws for OSM's own LA-only candle result. Never
+# re-tested in any other city until this task's own controlled validation
+# (see the manual replenishment script's real run). NOTE (2026-09-08,
+# honestly flagged, not acted on): Overture's own current documentation
+# describes an in-progress taxonomy migration from the `categories`
+# property to a new `basic_category`/`taxonomy` structure, with the OLD
+# `categories` property "scheduled for removal" in a future release. This
+# project's adapter still reads `categories.primary` and it still worked
+# in a real call as recently as 2026-09-07 — this is reported as a real,
+# current risk to revisit later, not treated as a reason to withhold this
+# mapping today.
+#
+# 2026-10-23 - THE MIGRATION HAPPENED: release 2026-10-21.0 removed
+# `categories` (the adapter now reads its replacement `taxonomy.primary`)
+# AND removed `e_cigarette_store`, so Vape & E-Cigarette silently had NO
+# Overture source at all. Confirmed by real bounded reads over Las Vegas:
+#   * smoke_and_vape_store - real vape shops (Red Rock Vapor, Madtown
+#     Vapor, Elephant Vapor, Vapeco) MIXED with cigar shops ("Xclusive
+#     Cigars & Havana Club");
+#   * tobacco_shop - pipe/tobacco shops MIXED with vape shops ("Still
+#     Smoking Vapor & Smoke Shop").
+#   * toy_store, pet_store, gift_shop, candle_store still exist unchanged.
+# Because both smoke categories are mixed, both industries are listed
+# under `require_name_evidence`: a place is stamped Vape (or Tobacco) only
+# when its OWN name/website matches the vocabulary of the specialist
+# campaign owning that industry (config/campaigns.yaml camp-05 / camp-06
+# leadsfinder_keywords) - a cigar shop is never stamped as a vape business.
+# Each category maps to ONE industry only (the startup validator,
+# leadgen.sourcing.company_discovery.plan_industry_scoped_sourcing, refuses a value mapped
+# to two industries - a real 2026-10-23 scheduled run stopped on exactly
+# that): smoke_and_vape_store -> Vape, tobacco_shop -> Tobacco.
+# e_cigarette_store is kept for any older release that still has it.
+mapping:
+  "Toys & Games": ["toy_store"]
+  "Vape & E-Cigarette": ["e_cigarette_store", "smoke_and_vape_store"]
+  "Tobacco & Smoking": ["tobacco_shop"]
+  "Pet Products": ["pet_store"]
+  "Gifts": ["gift_shop"]
+  "Candles & Home Fragrance": ["candle_store"]
+
+require_name_evidence:
+  - "Vape & E-Cigarette"
+  - "Tobacco & Smoking"

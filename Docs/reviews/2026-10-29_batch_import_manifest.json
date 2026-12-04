@@ -1,0 +1,480 @@
+{
+ "generated_at": "2026-10-30T00:00:29.739970+00:00",
+ "run_id": "batch_import_20261029",
+ "rows": [
+  {
+   "lead_id": "06d3340e70354abeabba14e3c5d639ee",
+   "decision": "import",
+   "destination": "camp-08",
+   "reason": "Soap on a Rope - the company name is a soap product; owner",
+   "blocking_checks": [],
+   "company": "soap on a rope",
+   "domain": "soaponaropeinc.com",
+   "contact": "Brady King",
+   "job_title": "Owner",
+   "industry": "Soap & Bath",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T17:33:36.265517+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/brady-king-1a39b45"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-08",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "15de28d787b44e8d93fd3d21c8eef074",
+   "decision": "import",
+   "destination": "camp-08",
+   "reason": "Naples Soap Company - soap maker by name; CEO; first of two contacts",
+   "blocking_checks": [],
+   "company": "naples soap company",
+   "domain": "naplessoap.com",
+   "contact": "Billy Zebe",
+   "job_title": "CEO",
+   "industry": "Soap & Bath",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T17:30:55.682891+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/billy-zebe-b8664412"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-08",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "641341fe3a2448948ffcf3d198160b6b",
+   "decision": "hold",
+   "destination": "camp-08",
+   "reason": "Naples Soap Company second contact (also CEO) - one contact per company in the first import",
+   "blocking_checks": [],
+   "company": "naples soap company",
+   "domain": "naplessoap.com",
+   "contact": "Deanna Wallin",
+   "job_title": "CEO",
+   "industry": "Soap & Bath",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T17:32:12.416234+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": null
+  },
+  {
+   "lead_id": "44ce5bd2136c4959bd786081f648cfd9",
+   "decision": "import",
+   "destination": "camp-08",
+   "reason": "Oregon Soap Company - soap maker by name; President",
+   "blocking_checks": [],
+   "company": "Oregon Soap Company",
+   "domain": "oregonsoapcompany.com",
+   "contact": "Robert Hales",
+   "job_title": "President",
+   "industry": "Soap & Bath",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T17:43:28.372283+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/robert-hales-1401484"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-08",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "af0430b5f2ed4056bee99fd463829371",
+   "decision": "import",
+   "destination": "camp-07",
+   "reason": "Harlem Candle Co. - candle maker by name; Founder/CEO",
+   "blocking_checks": [],
+   "company": "Harlem Candle Co.",
+   "domain": "harlemcandlecompany.com",
+   "contact": "Teri Johnson",
+   "job_title": "Founder, CEO",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T18:37:39.605280+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/terijohnson1"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-07",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "bfd29a1098d64f6e8be912409e825d65",
+   "decision": "import",
+   "destination": "camp-07",
+   "reason": "Kalamazoo Candle Company - candle maker by name; CEO/Founder",
+   "blocking_checks": [],
+   "company": "kalamazoo candle company",
+   "domain": "kalamazoocandle.com",
+   "contact": "Adam Mcfarlin",
+   "job_title": "CEO/Founder",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T18:38:05.942419+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/amcfarlin"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-07",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "5109596ce0e944d78e5fe0f7895145ed",
+   "decision": "import",
+   "destination": "camp-07",
+   "reason": "Barn Candle Company - candle maker by name; Owner",
+   "blocking_checks": [],
+   "company": "barn candle company",
+   "domain": "barncandles.com",
+   "contact": "Rod Pontine",
+   "job_title": "Owner",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T18:38:43.627466+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/rod-pontine-96913764"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-07",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "a110f7e088f54a8e8bcdb944b15aa162",
+   "decision": "import",
+   "destination": "camp-07",
+   "reason": "Candle Warmers Etc. - the one selected contact: owner and chief operations officer",
+   "blocking_checks": [],
+   "company": "candle warmers etc.",
+   "domain": "candlewarmers.com",
+   "contact": "Spencer Beesley",
+   "job_title": "owner and chief operations officer",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T19:01:19.592107+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": {
+    "leads": "1 row - the batch lead copied unchanged except status='blocked' (review-hold convention)",
+    "lead_sources": [
+     {
+      "source": "apify_keyword_leads_finder",
+      "source_record_id": "linkedin.com/in/spencer-beesley-4b44407"
+     }
+    ],
+    "campaign_assignments": {
+     "campaign_id": "camp-07",
+     "assignment_status": "assigned",
+     "run_id": "batch_import_20261029",
+     "score_breakdown": "batch routing evidence + phase"
+    },
+    "quarantine_entries": {
+     "reason_category": "ambiguous_assignment",
+     "resolved": 0
+    }
+   }
+  },
+  {
+   "lead_id": "09dc82df694c4159823686fd82baef54",
+   "decision": "hold",
+   "destination": "camp-07",
+   "reason": "Candle Warmers Etc. additional contact - one contact per company",
+   "blocking_checks": [],
+   "company": "candle warmers etc.",
+   "domain": "candlewarmers.com",
+   "contact": "Brian Beesley",
+   "job_title": "owner and director of product development",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T18:59:54.258199+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": null
+  },
+  {
+   "lead_id": "a2d6f612e1b3471fa43058c3294da0d0",
+   "decision": "hold",
+   "destination": "camp-07",
+   "reason": "Candle Warmers Etc. additional contact - one contact per company",
+   "blocking_checks": [],
+   "company": "candle warmers etc",
+   "domain": "candlewarmers.com",
+   "contact": "Brett Heyland",
+   "job_title": "Owner/Chief Sales Officer",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T19:00:26.097885+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": null
+  },
+  {
+   "lead_id": "7a4461976e5f4eaab7235994419e2de5",
+   "decision": "hold",
+   "destination": "camp-07",
+   "reason": "Candle Warmers Etc. additional contact (secondary-tier title) - one contact per company",
+   "blocking_checks": [],
+   "company": "candle warmers etc.",
+   "domain": "candlewarmers.com",
+   "contact": "Jeff Gates",
+   "job_title": "director of operations",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T18:51:53.362858+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 83,
+    "title_tier": "secondary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_secondary",
+     "geography_in"
+    ]
+   },
+   "would_insert": null
+  },
+  {
+   "lead_id": "84a59b8e1f344e8ca8c86bd4d158e3ac",
+   "decision": "hold",
+   "destination": "camp-07",
+   "reason": "The Roman Candle - the name alone does not establish a candle or product business",
+   "blocking_checks": [],
+   "company": "the roman candle",
+   "domain": "theromancandle.com",
+   "contact": "Brewer Stouffer",
+   "job_title": "Founder & Owner",
+   "industry": "Candles & Home Fragrance",
+   "verification": {
+    "status": "verified",
+    "provider": "verification_fallback_chain",
+    "reason": "emailawesome_email_verification:VALID",
+    "verified_at": "2026-10-28T19:01:53.990024+00:00"
+   },
+   "batch_assignment": {
+    "status": "campaign_prepared",
+    "score": 100,
+    "title_tier": "primary",
+    "matched_rules": [
+     "industry_in",
+     "title_keywords_primary",
+     "geography_in"
+    ]
+   },
+   "would_insert": null
+  }
+ ]
+}

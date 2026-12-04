@@ -1,0 +1,101 @@
+# Adaptive keyword discovery (2026-10-23) - used by the keyword leads-finder
+# pass in scripts/run_location_sourcing_cycle.py for the specialist
+# campaigns (every campaign that declares leadsfinder_keywords in
+# config/campaigns.yaml). Nothing here changes WHO qualifies: every lead a
+# variation query finds still goes through the complete pipeline - two-pass
+# dedup, suppression, the verification hard gate, ICP scoring and the
+# router's keyword-evidence rule (a keyword-sourced lead must still name
+# the campaign's own vocabulary in its company name/domain).
+#
+# adaptive: how the pass decides whether a campaign's keyword pool is still
+# worth its usual share of the (capped) Apify calls this run.
+#   lookback_pulls - a campaign's most recent N recorded keyword pulls
+#     (state slices + query terms). If ALL of them produced zero genuinely
+#     new candidates (duplicates only / empty), the pool is "unproductive".
+#   probe_calls_when_unproductive - an unproductive campaign gets at most
+#     this many calls this run, spent on something UNTRIED (a state slice
+#     never pulled under the current keywords, else the next untried query
+#     variation). The remaining capped calls are left for the location walk.
+#     0 = skip the campaign's keyword pass entirely while unproductive.
+#   max_calls_per_pass - the most keyword calls ONE sourcing pass may make
+#     across ALL specialist campaigns together. Real 2026-10-23 finding: the
+#     paid Apify account allows 5 calls per workflow run, and the keyword
+#     pass ran first and used all 5 in each of three passes, so the location
+#     walk - the ONLY source for camp-01..04 - got no contact-discovery
+#     call at all. Changes no spending cap; it only decides which search
+#     uses the calls already allowed. 2026-10-25: 3 -> 2, because the new
+#     state-level industry pass for camp-01..04 (config/nationwide_discovery.yaml
+#     industry_pass.max_calls_per_pass: 2) also needs a share: keyword 2 +
+#     industry 2 still leaves the city walk at least 1 of the 5.
+# phrase_mode (2026-10-27, PREPARED - NOT ENABLED): send the Actor's
+# companyKeywordMode with every keyword search. Published input-schema enum:
+# "broad" (the Actor default - all words, any order; what every search has
+# used so far), "phrase" (the words together, in order), "exact" (strictest
+# prefix). Applies only to companyKeywordIncludes - each specialist's
+# keyword list is unchanged. Expected effect (a hypothesis to measure, not a
+# result): fewer irrelevant matches for multi-word keywords ("scented
+# candle", "vape juice", "bath bomb"); no effect on one-word keywords.
+# Enable only after review, for a measured pilot.
+phrase_mode:
+  enabled: false
+  company_keyword_mode: "phrase"
+
+# domain_exclusion (2026-10-29): every daily keyword search sends the Actor's
+# companyDomainExcludes (published input schema: "Excludes companies with
+# these website domains", with companyDomainMatchMode "strict" = exact
+# domain) = every company domain already in the database, any campaign, plus
+# every domain an earlier search in the same pass returned. Why: 76% of
+# keyword results were companies already held - each still charged per lead.
+# Measured 2026-10-28 (dry-run batch, 8 calls): 3 of 41 results known with a
+# 259-390 domain list. NOT yet observed: a list of the full size (~1,750).
+# Safety, enforced in scripts/run_location_sourcing_cycle.py:
+#   * the list is never truncated - above max_excluded_domains the keyword
+#     pass makes no call at all (a guard on our own list, not an Actor limit);
+#   * an Actor rejection (or any non-success) stops the keyword pass - there
+#     is no retry without the filter;
+#   * a result at an excluded domain means the filter was not honoured -
+#     the pass stops before the next paid call.
+domain_exclusion:
+  enabled: true
+  max_excluded_domains: 5000
+
+# role_filter (2026-10-30; ENABLED 2026-11-02 on client approval): search each specialist
+# keyword WITHOUT the campaign's buyer-title list (personTitleIncludes) and
+# without any seniority filter - only the Actor's functionExcludes (published
+# input-schema enum) is sent, with roleMatchMode "all". Client direction:
+# usable contacts at relevant product businesses, not only senior titles.
+# Qualification is unchanged: every keyword-sourced lead still needs relevant
+# homepage evidence, verification, suppression and the campaigns' own
+# word-boundary title exclusions (HR, recruiter, IT, accountant, ...).
+# Enabling it changes each specialist campaign's search signature, so its
+# state slices restart under the new fingerprint (repository.next_keyword_slice).
+# Not a repeat of the old searches: a title-free search is a different saved
+# search, and every company already in the database is excluded (domain_exclusion),
+# so known companies are never returned or bought again; calls stay within
+# adaptive.max_calls_per_pass and every budget cap. The title-filtered progress
+# was archived first (Docs/sourcing/keyword_slices_before_role_filter_20261102.json).
+role_filter:
+  enabled: true
+  function_excludes: ["human_resources", "information_technology", "support", "education"]
+
+adaptive:
+  lookback_pulls: 6
+  probe_calls_when_unproductive: 1
+  max_calls_per_pass: 2
+
+# variations: query terms generated from each campaign's OWN configured
+# company_keyword_includes, each searched USA-wide as its own saved search
+# and tracked in SQLite (leadsfinder_query_terms) with the keyword it came
+# from. Terms are lowercased, whitespace-normalized and deduplicated.
+#   include_base_terms - also search each configured keyword on its own.
+#   business_suffixes - business-oriented variants ("<keyword> brand", ...).
+#     A suffix already present as a word in the keyword is not repeated.
+#   exclude_words - a generated term containing any of these whole words
+#     is dropped (influencers, job pages, reviews ... are never wanted).
+#   max_terms_per_campaign - hard cap on generated terms per campaign.
+variations:
+  include_base_terms: true
+  business_suffixes: ["brand", "manufacturer", "company", "wholesale", "supplier", "retailer"]
+  exclude_words: ["influencer", "influencers", "blogger", "blog", "jobs", "job", "careers", "hiring",
+                  "review", "reviews", "coupon", "coupons", "meme", "diy", "recipe", "recipes"]
+  max_terms_per_campaign: 60

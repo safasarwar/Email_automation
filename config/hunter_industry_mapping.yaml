@@ -1,0 +1,188 @@
+# Confirmed-only mapping: OUR canonical config/campaigns.yaml `industry_in`
+# label -> the exact Hunter Discover `industry` filter value(s) that
+# represent it.
+#
+# ---------------------------------------------------------------------------
+# PROVENANCE OF EVERY VALUE BELOW
+# ---------------------------------------------------------------------------
+# Hunter's API documentation for POST /discover states: "See industries.json
+# for the list of valid industries", pointing at
+# https://hunter.io/files/industries.json — a public, unauthenticated static
+# file (no API key, no credits, no quota pool; fetching it is not a Hunter API
+# call). That file was retrieved on 2026-09-03 and vendored verbatim into
+# config/hunter_industries_reference.json (487 values) so the mapping below
+# can be validated OFFLINE, forever, without any network access.
+#
+# EVERY value below is a literal, exact string from that file. Nothing here is
+# paraphrased, reformatted, or invented — tests/test_hunter_industry_mapping.py
+# asserts each one is present in the vendored reference verbatim, and would
+# fail the moment a value were typed from memory.
+#
+# ---------------------------------------------------------------------------
+# WHY UNMAPPED IS A REAL, SAFE OUTCOME (do not "fill in the gaps")
+# ---------------------------------------------------------------------------
+# 2026-09-04 CLARIFICATION (confirmed): an industry missing from this file is
+# a PROVIDER TAXONOMY LIMITATION, never a business-eligibility decision. Every
+# canonical industry below the "DELIBERATELY UNMAPPED" line stays fully
+# relevant in config/campaigns.yaml's icp_rules.industry_in — this file does
+# not, and must never, remove, exclude, or reinterpret a campaign's ICP. It
+# only decides whether Hunter's own Discover taxonomy can safely represent an
+# industry for SOURCING. A lead in an unmapped industry can still reach a
+# campaign through any other source or manual process; it just cannot be
+# safely DISCOVERED via Hunter's industry-scoped search today. Gifts and
+# Stationery are the clearest case: both are CONFIRMED relevant and remain in
+# every campaign that lists them — they are unmapped here only because
+# Hunter's one candidate value (`Retail Office Supplies and Gifts`) merges
+# both into one retailer category and cannot say which one a result is.
+#
+# Hunter's taxonomy is LinkedIn-style and has NO category for several of our
+# canonical campaign industries (candles, cannabis, vape, CBD, pet products,
+# physical toys, seasonal/subscription concepts). Those are listed at the
+# bottom as deliberately unmapped, with the reason.
+#
+# An unmapped industry is NOT sourced. It is reported as
+# "relevant but currently not sourceable through Hunter's industry-scoped
+# discovery path" — a skipped scope (leadgen/sourcing/base.py
+# LocationSourcingPlan.skipped_scopes) and an explicit error row. It is never:
+#   - searched location-only (that fallback was REMOVED 2026-09-03 — a company
+#     with no attributable industry could still reach 67/100 on title+geography
+#     and be ASSIGNED to industry-defined campaigns; verified, not assumed)
+#   - mapped to a broad parent category "so something comes back"
+#   - mapped to an adjacent category because the names look similar
+#     (e.g. Vape -> Tobacco, Candles -> Personal Care, Pet Products ->
+#     Pet Services) — that would mis-attribute the company's industry and
+#     silently corrupt campaign routing
+#
+# One Hunter value may belong to exactly ONE canonical industry. Two canonical
+# industries claiming the same value would issue two overlapping searches whose
+# results could not be attributed to either — leadgen/sourcing/company_discovery.py
+# plan_industry_scoped_sourcing() raises IndustryMappingError if that ever happens.
+#
+# Adding a mapping later is a config-only change: no code edit is required.
+
+mapping:
+  # Exact concept match. Hunter splits the legacy "Apparel and Fashion"
+  # category into manufacturing and retail branches; a packaging buyer can
+  # be either, so all three branches of the SAME concept are included.
+  "Apparel & Fashion":
+    - "Apparel and Fashion"
+    - "Apparel Manufacturing"
+    - "Retail Apparel and Fashion"
+
+  # Exact name and concept match.
+  "Automotive":
+    - "Automotive"
+
+  # Our single canonical label covers two concepts Hunter keeps separate.
+  # Both are required to represent it; neither alone is sufficient.
+  "Bakery & Confectionery":
+    - "Baked Goods Manufacturing"
+    - "Sugar and Confectionery Product Manufacturing"
+
+  # "Cosmetics" is the exact legacy match; "Personal Care Product
+  # Manufacturing" is the modern taxonomy's manufacturing branch of the same
+  # concept (skincare/haircare/toiletry brands), which is precisely the
+  # packaging-buying population. NOTE: it is claimed here and NOT under
+  # "Soap & Bath", which has its own dedicated Hunter value below.
+  "Cosmetics & Beauty":
+    - "Cosmetics"
+    - "Personal Care Product Manufacturing"
+
+  # Hunter has no literal "E-commerce" value; "Online and Mail Order Retail"
+  # is the modern taxonomy's name for exactly that concept. Deliberately NOT
+  # "Internet Marketplace Platforms", which means marketplace OPERATORS
+  # (Amazon-like platforms), not brands selling their own packaged product.
+  "E-commerce":
+    - "Online and Mail Order Retail"
+
+  # Consumer electronics brands are the packaging buyers here. Deliberately
+  # NOT "Computers and Electronics Manufacturing", which is a broad parent
+  # spanning semiconductors and industrial instrumentation.
+  "Electronics & Accessories":
+    - "Consumer Electronics"
+
+  # Legacy label plus the modern manufacturing/production branches of the
+  # same concept. Hunter's bakery/confectionery children are mapped to their
+  # own canonical industry above; a company returned by both scopes is
+  # deduplicated normally (CLAUDE.md §12) and keeps its first attribution.
+  "Food & Beverage":
+    - "Food & Beverages"
+    - "Food and Beverage Manufacturing"
+    - "Food Production"
+
+  # Name-exact legacy category. CAVEAT (documented, not hidden): Hunter's
+  # category also contains wellness/fitness SERVICES (gyms, studios) that are
+  # not packaging buyers. They are not excluded at sourcing time — the
+  # existing title-hierarchy scoring is what filters them out downstream.
+  "Health & Wellness":
+    - "Health, Wellness and Fitness"
+
+  # One concept, four branches Hunter keeps separate (legacy label, retail,
+  # wholesale, plus fashion-accessory manufacturing which is the
+  # "& Accessories" half of our canonical label).
+  "Jewellery & Accessories":
+    - "Luxury Goods and Jewelry"
+    - "Retail Luxury Goods and Jewelry"
+    - "Wholesale Luxury Goods and Jewelry"
+    - "Fashion Accessories Manufacturing"
+
+  # The product-manufacturing side only. Deliberately NOT "Hospitals and
+  # Health Care" or "Medical Practices" (care PROVIDERS, not companies that
+  # buy product packaging).
+  "Pharmaceutical & Healthcare":
+    - "Pharmaceutical Manufacturing"
+
+  # Our canonical label is itself deliberately broad ("Retail & FMCG"), so
+  # Hunter's broad "Retail" parent and legacy "Consumer Goods" match its
+  # actual scope rather than exceeding it.
+  "Retail & FMCG":
+    - "Retail"
+    - "Consumer Goods"
+
+  # Exact concept match, dedicated Hunter category.
+  "Soap & Bath":
+    - "Soap and Cleaning Product Manufacturing"
+
+  # Legacy label plus its modern manufacturing branch. Deliberately covers
+  # tobacco ONLY — vape and cannabis are separate canonical industries in
+  # config/campaigns.yaml and must not be silently folded in here.
+  "Tobacco & Smoking":
+    - "Tobacco"
+    - "Tobacco Manufacturing"
+
+# ---------------------------------------------------------------------------
+# DELIBERATELY UNMAPPED (11 of 24 canonical industries) — reasons
+# ---------------------------------------------------------------------------
+# These are documented here for the next reader; the code needs no entry for
+# them (absence IS the "unmapped" signal). See Docs/sourcing/hunter_industry_mapping_audit.md
+# for the full audit including which campaigns each one affects.
+#
+#   CBD & Wellness            no CBD/hemp category exists in Hunter's taxonomy.
+#                             "Health, Wellness and Fitness" is a different,
+#                             much broader concept already used for our own
+#                             "Health & Wellness" label.
+#   Candles & Home Fragrance  no candle or home-fragrance category exists.
+#   Cannabis / Pre-Roll       no cannabis category exists.
+#   Gifts                     CONFIRMED relevant, stays in the ICP. The only
+#                             candidate value, "Retail Office Supplies and
+#                             Gifts", is a merged RETAILER category shared
+#                             with Stationery — a provider taxonomy limit, not
+#                             a business question; do not force this value
+#                             into either canonical industry.
+#   Industrial Products       Hunter offers only the whole "Manufacturing"
+#                             parent (far too broad) or narrow machinery
+#                             sub-categories; neither represents the concept.
+#   Pet Products              Hunter has "Pet Services" and "Veterinary"
+#                             (service providers), no pet-PRODUCTS category.
+#   Seasonal Products         a merchandising concept, not an industry; no
+#                             taxonomy anywhere models it.
+#   Stationery                CONFIRMED relevant, stays in the ICP. Same
+#                             merged "Retail Office Supplies and Gifts"
+#                             provider-taxonomy limit as Gifts.
+#   Subscription Products     a business MODEL, not an industry.
+#   Toys & Games              Hunter's only "games" values are software
+#                             ("Computer Games", "Mobile Gaming Apps"); no
+#                             physical-toy category exists.
+#   Vape & E-Cigarette        no vape/e-cigarette category exists. Mapping it
+#                             to "Tobacco" would merge two industries our
+#                             campaigns deliberately keep separate.
