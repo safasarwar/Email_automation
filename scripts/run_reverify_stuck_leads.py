@@ -48,39 +48,76 @@ def _free_only_policy(cost_policy):
 
 
 def select_lead_ids(conn, since_iso: str, max_leads: int, until_iso: str | None = None,
-                    routable_for=None) -> list[str]:
+                    routable_for=None, evidence_for=None) -> list[str]:
     """routable_for (2026-10-23, optional): (campaigns, pipeline_config) -
     keep only leads that would pass the CURRENT routing rules
     (router.passes_current_routing_rules, local and write-free) for at
     least one campaign they are not already exported to, so a free
-    verification credit is never spent on a lead that cannot be exported."""
+    verification credit is never spent on a lead that cannot be exported.
+
+    evidence_for (2026-12-06, optional, used with routable_for):
+    (cost_policy, fetcher-or-None) - a lead whose ONLY blocker is that its
+    company homepage has never been checked (router.blocked_only_by_missing_
+    evidence) gets the pipeline's own free, cost-policy-gated homepage check
+    (gather_business_evidence) first, then is tested again. Without this the
+    step deadlocked: evidence is only gathered after a lead verifies, and a
+    lead is only re-verified once it is routable, which needs evidence. At
+    most max_leads homepage checks per run; a lead whose homepage then
+    rejects it or needs review is still not re-verified."""
     rows = conn.execute(
         "SELECT lead_id FROM leads WHERE status = 'normalized' "
         "AND email_verification_status IN ('unknown', 'verification_failed') AND created_at >= ? "
         "AND (? IS NULL OR created_at < ?) ORDER BY created_at", (since_iso, until_iso, until_iso),
     ).fetchall()
     ids = []
+    evidence_checks = 0
     for (lead_id,) in rows:
+        if len(ids) >= max_leads:
+            break
         lead = repository.get_lead(conn, lead_id)
         if lead is None or not is_temporarily_unverified(lead):
             continue
         if routable_for is not None and not _routable_somewhere(conn, lead, *routable_for):
-            continue
+            if evidence_for is None or evidence_checks >= max_leads:
+                continue
+            if not _blocked_only_by_missing_evidence(conn, lead, *routable_for):
+                continue
+            evidence_checks += 1
+            lead = _gather_evidence(conn, lead, routable_for[0], *evidence_for)
+            if not _routable_somewhere(conn, lead, *routable_for):
+                continue
         ids.append(lead_id)
-    return ids[:max_leads]
+    return ids
+
+
+def _not_yet_exported(conn, lead, campaigns):
+    exported = {row[0] for row in conn.execute(
+        "SELECT campaign_id FROM export_records WHERE lead_id = ? AND status = 'exported'", (lead.lead_id,))}
+    return [c for c in campaigns if c.campaign_id not in exported]
 
 
 def _routable_somewhere(conn, lead, campaigns, pipeline_config) -> bool:
     from leadgen.campaigns.router import passes_current_routing_rules
 
-    exported = {row[0] for row in conn.execute(
-        "SELECT campaign_id FROM export_records WHERE lead_id = ? AND status = 'exported'", (lead.lead_id,))}
     sources = repository.list_lead_sources(conn, lead.lead_id)
-    return any(
-        c.campaign_id not in exported
-        and passes_current_routing_rules(lead, c, sources, pipeline_config.title_tier_weights)
-        for c in campaigns
-    )
+    return any(passes_current_routing_rules(lead, c, sources, pipeline_config.title_tier_weights)
+               for c in _not_yet_exported(conn, lead, campaigns))
+
+
+def _blocked_only_by_missing_evidence(conn, lead, campaigns, pipeline_config) -> bool:
+    from leadgen.campaigns.router import blocked_only_by_missing_evidence
+
+    sources = repository.list_lead_sources(conn, lead.lead_id)
+    return any(blocked_only_by_missing_evidence(lead, c, sources, pipeline_config.title_tier_weights)
+               for c in _not_yet_exported(conn, lead, campaigns))
+
+
+def _gather_evidence(conn, lead, campaigns, cost_policy, fetcher=None):
+    from leadgen.verification.business_evidence import gather_business_evidence
+
+    lead = gather_business_evidence(conn, lead, campaigns, cost_policy, fetcher=fetcher)
+    conn.commit()
+    return lead
 
 
 def main() -> int:
@@ -90,7 +127,9 @@ def main() -> int:
     parser.add_argument("--max-leads", type=int, default=50, help="hard cap on leads reconsidered this run (default 50)")
     parser.add_argument("--routable-only", action="store_true", help=(
         "only re-verify leads that would pass the CURRENT routing rules for a campaign they are not yet "
-        "exported to - never spends a verification credit on a lead that could not be exported anyway"))
+        "exported to - never spends a verification credit on a lead that could not be exported anyway. "
+        "A lead blocked ONLY by a never-checked company homepage gets the free homepage check first "
+        "(at most --max-leads checks per run), even in a dry run"))
     parser.add_argument("--live", action="store_true", help=(
         "really export to Google Sheets (default: dry run). NOTE: a dry run still makes the REAL (free) "
         "verification calls and saves their results - the leads are then no longer 'stuck' and a later --live "
@@ -131,7 +170,8 @@ def main() -> int:
         since_iso = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc).isoformat()
         until_iso = datetime.fromisoformat(args.until).replace(tzinfo=timezone.utc).isoformat() if args.until else None
         lead_ids = select_lead_ids(conn, since_iso, args.max_leads, until_iso,
-                                   routable_for=(campaigns, pipeline_config) if args.routable_only else None)
+                                   routable_for=(campaigns, pipeline_config) if args.routable_only else None,
+                                   evidence_for=(cost_policy, None) if args.routable_only else None)
         started = datetime.now(timezone.utc).isoformat()
         print(f"=== Re-verifying {len(lead_ids)} temporarily-unverified lead(s) created since {args.since}"
               f"{' and before ' + args.until if args.until else ''} "

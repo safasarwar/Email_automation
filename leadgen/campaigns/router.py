@@ -299,6 +299,35 @@ def passes_current_routing_rules(
     return _gate_checks(lead, campaign, result, sources)[0]
 
 
+def blocked_only_by_missing_evidence(
+    lead: Lead,
+    campaign: Campaign,
+    sources: list[LeadSource],
+    title_tier_weights: TitleTierWeights | None = None,
+) -> bool:
+    """2026-12-06: True when the ONLY reason passes_current_routing_rules()
+    rejects this campaign is that no current homepage evidence has been
+    gathered yet ("business_evidence_unconfirmed") - every other gate
+    (candidacy, score, exclusions, title, source) already passes, and the
+    stored evidence is not an actual REJECTED / NEEDS_REVIEW decision. Used by
+    the free re-verification step to break the deadlock where evidence is
+    only gathered after verification, while re-verification is only spent on
+    leads that are routable (which needs evidence). Pure, local, write-free."""
+    from leadgen.campaigns.eligibility import compute_candidate_campaigns
+
+    if (lead.suppressed or not campaign.active or not campaign.require_business_evidence
+            or not compute_candidate_campaigns(lead, [campaign])):
+        return False
+    result = score_lead(lead, campaign.icp_rules, campaign.exclusions, title_tier_weights)
+    passed, industry_missing, no_title_match, _ = _gate_checks(lead, campaign, result, sources)
+    if passed or industry_missing or no_title_match:
+        return False
+    if not passes_minimum_score(result, campaign.minimum_score) or lead_source_not_accepted(campaign, sources):
+        return False
+    problem = business_evidence_problem(lead, campaign, sources, title_matched=result.title_tier_matched is not None)
+    return problem == "business_evidence_unconfirmed"
+
+
 def route_lead(
     conn: sqlite3.Connection,
     lead: Lead,

@@ -35,6 +35,10 @@ CORRECTIONS = [
      "website (bioelements.com) shows its own professional skin care line; client approved 2026-12-04"),
     ("b5f67bb7d867447cae9ab162bdbef421", "seacretspa.com", "Toys & Games", "Soap & Bath",
      "website (seacretspa.com) shows its own Dead Sea skin care/cosmetics; client approved 2026-12-04"),
+    # 2026-12-08: European Wax Center stamped "Candles & Home Fragrance"; client approved its own skincare
+    # line for camp-08 and approved moving this verified lead (Amy Mikes) to camp-08's industry.
+    ("c8da4071738d416a8ce571322b6355cf", "waxcenter.com", "Candles & Home Fragrance", "Soap & Bath",
+     "website (waxcenter.com) shows its own skin care product line; client approved 2026-12-08"),
 ]
 
 
