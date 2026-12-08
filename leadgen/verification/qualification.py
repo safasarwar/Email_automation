@@ -69,6 +69,11 @@ class QualificationConfig:
     nonprofit_terms: tuple[str, ...]
     service_terms: tuple[str, ...]
     service_schema_types: frozenset[str]
+    # 2026-12-08 review holds (config/qualification.yaml)
+    generic_use_country_tlds: frozenset[str] = frozenset()
+    equipment_maker_terms: tuple[str, ...] = ()
+    placeholder_terms: tuple[str, ...] = ()
+    banner_strip_phrases: tuple[str, ...] = ()
 
 
 def load_qualification_config(path: Path = CONFIG_PATH, classifier: ClassifierConfig | None = None,
@@ -101,6 +106,10 @@ def load_qualification_config(path: Path = CONFIG_PATH, classifier: ClassifierCo
         nonprofit_terms=lst("nonprofit_terms"),
         service_terms=tuple(dict.fromkeys([*classifier.service_terms, *lst("extra_service_terms")])),
         service_schema_types=frozenset(classifier.service_schema_types),
+        generic_use_country_tlds=frozenset(t.lower() for t in lst("generic_use_country_tlds")),
+        equipment_maker_terms=lst("equipment_maker_terms"),
+        placeholder_terms=lst("placeholder_terms"),
+        banner_strip_phrases=lst("banner_strip_phrases"),
     )
 
 
@@ -241,7 +250,7 @@ def qualify(ev: HomepageEvidence, campaign_id: str, config: QualificationConfig)
     # ("e-cigarette", "tobacco flavor") are removed, and an ambiguous word
     # ("tobacco") does not count on a site about another category (e-liquid)
     cat_text = _norm(full)
-    for phrase in cat.strip_phrases:
+    for phrase in (*config.banner_strip_phrases, *cat.strip_phrases):
         cat_text = _pattern(phrase).sub(" ~ ", cat_text)
     category_terms = list(cat.terms)
     if cat.ambiguous_terms and find_terms(cat.ambiguous_context, cat_text):
@@ -317,10 +326,39 @@ def qualify(ev: HomepageEvidence, campaign_id: str, config: QualificationConfig)
     if not d.own_brand_hits:
         d.reason = "sells relevant products, but own-brand / manufacturing evidence is missing"
         return d
+    hold = _review_hold(ev, d, head, own_line, config)
+    if hold:
+        d.reason = hold
+        return d
     d.outcome = QUALIFIED
     d.reason = (f"own-brand evidence ({', '.join(d.own_brand_hits[:2])}), product evidence "
                 f"({', '.join(d.product_hits[:2])}) and {cat.category} products ({', '.join(d.category_hits[:3])})")
     return d
+
+
+def _review_hold(ev: HomepageEvidence, d: QualificationDecision, head: str, own_line: list[str],
+                 config: QualificationConfig) -> str | None:
+    """2026-12-08 (client-approved): reasons a decision that would otherwise be
+    QUALIFIED is held as NEEDS_REVIEW instead - real auto-exported poor fits
+    from the first re-verify run (G.D S.p.A., Pan-Oston, U.S. Cage, Verve
+    Candles, StogieBoys, a "Launching Soon" page). Only ever downgrades
+    QUALIFIED to NEEDS_REVIEW, so a reviewer can still release a real buyer."""
+    tld = (ev.domain or "").rsplit(".", 1)[-1].lower()
+    if len(tld) == 2 and tld not in config.generic_use_country_tlds:
+        d.snippets["country_domain"] = ev.domain
+        return f"company website is on a non-US country domain (.{tld}) - campaigns target the USA only"
+    placeholder = find_terms(config.placeholder_terms, head)
+    if placeholder:
+        return f"placeholder website ({', '.join(placeholder[:2])}) - no operating business shown"
+    equipment = find_terms(config.equipment_maker_terms, head)
+    if equipment:
+        d.snippets["equipment"] = ", ".join(equipment[:4])
+        return (f"site describes an equipment / machinery / fixture maker ({', '.join(equipment[:3])}) - "
+                f"category words may describe its customers, not its own products")
+    if d.reseller_hits and own_line and all(h.startswith("our ... ") for h in own_line):
+        return (f"retailer terms ({', '.join(d.reseller_hits[:2])}) and only 'our <products>' wording - "
+                f"unclear whether it owns the brand or resells others")
+    return None
 
 
 # --- explicit reviews ----------------------------------------------------------------------

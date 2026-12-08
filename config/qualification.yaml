@@ -151,6 +151,38 @@ reseller_terms: [smoke shop, vape shop, vape store, head shop, tobacco shop, tob
 weak_reseller_terms: [shop by brand, shop by brands, featured brands, popular brands, top brands, leading brands,
                       name brands]
 
+# ---------------------------------------------------------------------------
+# 2026-12-08 review holds (client-approved after the first re-verify run
+# auto-exported poor fits). Each of these turns what would have been QUALIFIED
+# into NEEDS_REVIEW - held for an explicit website review, never REJECTED, so
+# a reviewer can still release a genuine buyer.
+# ---------------------------------------------------------------------------
+
+# All campaigns target the USA only (campaigns.yaml geography_in). A company
+# website on another country's domain (gidi.it, vervecandles.com.au) is held
+# even when the provider stamped the lead "United States". Two-letter TLDs
+# widely used by US businesses are not treated as a country:
+generic_use_country_tlds: [us, co, io, ai, me, tv, ly, gg, fm, so, sh, to, cc, ws, la, is]
+
+# What the site says it IS (title, descriptions, headings): equipment /
+# machinery / fixture makers sell to other businesses and name their
+# customers' products ("machinery for tobacco ... packaging", "checkout lanes
+# for grocery") - real cases G.D S.p.A., Pan-Oston, U.S. Cage.
+equipment_maker_terms: [machinery, machine, machines, equipment, fixture, fixtures, checkout lanes,
+                        checkout systems, make-pack lines, assembly machine, caging, cages, loss prevention,
+                        industrial automation, conveyor, conveyors]
+
+# A placeholder site is no evidence of an operating business (defenziausa.com).
+placeholder_terms: [launching soon, coming soon, under construction, website coming soon, site coming soon,
+                    this domain is for sale, domain for sale]
+
+# Cookie-consent banners: "we use cookies" is not a bakery's cookies.
+# Removed before category matching.
+banner_strip_phrases: [this website uses cookies, this site uses cookies, we use cookies, use cookies, uses cookies,
+                       use of cookies, accept cookies, accept all cookies, reject cookies, cookie policy,
+                       cookies policy, cookie settings, cookie preferences, cookies to analyze, cookies to improve,
+                       cookies and similar technologies]
+
 # Organisations that are never packaging buyers. Matched against what the site
 # says it IS (title, descriptions, headings) - not the whole body, where e.g. a
 # candle maker may mention a "school fundraiser".
